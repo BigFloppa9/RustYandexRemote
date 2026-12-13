@@ -6,6 +6,7 @@ use thiserror::Error;
 use url::Url;
 
 const JSON_LIMIT: usize = 1024 * 1024;
+const RECORDING_LIMIT: usize = 12 * 1024 * 1024;
 const RETRY_GET: &[&str] = &[
     "device",
     "clock",
@@ -69,6 +70,56 @@ pub struct AudioJob {
     pub id: String,
     pub state: String,
     pub cleanup: String,
+}
+
+fn validate_recording(data: &[u8], seconds: u8) -> Result<(), Error> {
+    if data.len() < 12 || &data[..4] != b"RIFF" || &data[8..12] != b"WAVE" {
+        return Err(Error::Response);
+    }
+    let read_u16 = |offset: usize| -> Option<u16> {
+        Some(u16::from_le_bytes(
+            data.get(offset..offset + 2)?.try_into().ok()?,
+        ))
+    };
+    let read_u32 = |offset: usize| -> Option<u32> {
+        Some(u32::from_le_bytes(
+            data.get(offset..offset + 4)?.try_into().ok()?,
+        ))
+    };
+    let mut at = 12usize;
+    let mut format = None;
+    while at.checked_add(8).is_some_and(|end| end <= data.len()) {
+        let length = read_u32(at + 4).ok_or(Error::Response)? as usize;
+        let start = at + 8;
+        let end = start.checked_add(length).ok_or(Error::Response)?;
+        if end > data.len() {
+            return Err(Error::Response);
+        }
+        if &data[at..at + 4] == b"fmt " {
+            if length < 16 || read_u16(start) != Some(1) {
+                return Err(Error::Response);
+            }
+            let channels = read_u16(start + 2).ok_or(Error::Response)?;
+            let rate = read_u32(start + 4).ok_or(Error::Response)?;
+            let bits = read_u16(start + 14).ok_or(Error::Response)?;
+            if !matches!(channels, 1 | 2) || rate == 0 || !matches!(bits, 8 | 16 | 24 | 32) {
+                return Err(Error::Response);
+            }
+            format = Some((channels as usize, rate as usize, bits as usize / 8));
+        } else if &data[at..at + 4] == b"data" {
+            let (channels, rate, width) = format.ok_or(Error::Response)?;
+            let frame = channels * width;
+            if length == 0
+                || !length.is_multiple_of(frame)
+                || length / frame > rate.saturating_mul(seconds as usize + 2)
+            {
+                return Err(Error::Response);
+            }
+            return Ok(());
+        }
+        at = end.checked_add(length % 2).ok_or(Error::Response)?;
+    }
+    Err(Error::Response)
 }
 
 impl AudioJob {
@@ -418,5 +469,64 @@ impl Luna {
         let value = self.post(&format!("audio/jobs/{id}/cancel"), None).await?;
         let job: AudioJob = serde_json::from_value(value).map_err(|_| Error::Response)?;
         job.validate()
+    }
+
+    pub async fn microphone_devices(&self) -> Result<Vec<serde_json::Value>, Error> {
+        if !self.device().await?.features.contains("microphone.capture") {
+            return Err(Error::Capability);
+        }
+        serde_json::from_slice(&self.get("microphone/devices").await?).map_err(|_| Error::Response)
+    }
+
+    pub async fn record(&self, seconds: u8, selected: Option<&str>) -> Result<Vec<u8>, Error> {
+        if !(1..=30).contains(&seconds) {
+            return Err(Error::Input);
+        }
+        let devices = self.microphone_devices().await?;
+        if !devices.iter().any(|d| {
+            d.get("id")
+                .and_then(|id| id.as_str())
+                .is_some_and(|id| selected.is_none_or(|selected| selected == id))
+        }) {
+            return Err(Error::Capability);
+        }
+        let mut payload = serde_json::json!({"seconds": seconds});
+        if let Some(selected) = selected {
+            payload["device"] = serde_json::json!(selected);
+        }
+        let mut request = self
+            .http
+            .post(
+                self.base
+                    .join("microphone/record")
+                    .map_err(|_| Error::Config)?,
+            )
+            .timeout(Duration::from_secs(u64::from(seconds) + 15))
+            .json(&payload);
+        if let Some(token) = &self.token {
+            request = request.bearer_auth(token);
+        }
+        let response = request.send().await.map_err(|_| Error::Unknown)?;
+        let code = response.status().as_u16();
+        if !matches!(code, 200 | 201 | 202 | 204) {
+            return Err(Error::Status(code));
+        }
+        if response
+            .content_length()
+            .is_some_and(|n| n > RECORDING_LIMIT as u64)
+        {
+            return Err(Error::TooLarge);
+        }
+        let mut data = Vec::new();
+        let mut stream = response.bytes_stream();
+        while let Some(chunk) = stream.next().await {
+            let chunk = chunk.map_err(|_| Error::Unknown)?;
+            if chunk.len() > RECORDING_LIMIT.saturating_sub(data.len()) {
+                return Err(Error::TooLarge);
+            }
+            data.extend_from_slice(&chunk);
+        }
+        validate_recording(&data, seconds)?;
+        Ok(data)
     }
 }

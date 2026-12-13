@@ -185,3 +185,62 @@ async fn audio_status_and_cancel_validate_job_state() {
     let requests = task.await.unwrap();
     assert!(requests[1].starts_with(&format!("POST /api/audio/jobs/{id}/cancel ")));
 }
+
+#[tokio::test]
+async fn recording_rejects_bad_wav_and_checks_microphone_before_start() {
+    let device =
+        ok(r#"{"model":"station","architecture":"aarch64","features":["microphone.capture"]}"#);
+    let microphones = ok(r#"[{"id":"mic0"}]"#);
+    let (url, task) = server(vec![device, microphones, ok("not a wav")]).await;
+    let client = Luna::new(&url, "station", None).unwrap();
+    assert!(matches!(
+        client.record(1, Some("mic0")).await,
+        Err(Error::Response)
+    ));
+    let requests = task.await.unwrap();
+    assert!(requests[2].starts_with("POST /api/microphone/record "));
+}
+
+#[tokio::test]
+async fn recording_rejects_unknown_microphone_without_recording() {
+    let (url, task) = server(vec![
+        ok(r#"{"model":"station","architecture":"aarch64","features":["microphone.capture"]}"#),
+        ok(r#"[{"id":"mic0"}]"#),
+    ])
+    .await;
+    let client = Luna::new(&url, "station", None).unwrap();
+    assert!(matches!(
+        client.record(1, Some("unknown")).await,
+        Err(Error::Capability)
+    ));
+    assert_eq!(task.await.unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn recording_accepts_complete_pcm_and_preserves_bytes() {
+    let wav = concat!(
+        "RIFF",
+        "\x26\x00\x00\x00",
+        "WAVE",
+        "fmt ",
+        "\x10\x00\x00\x00",
+        "\x01\x00",
+        "\x01\x00",
+        "\x40\x1f\x00\x00",
+        "\x00\x3e\x00\x00",
+        "\x02\x00",
+        "\x10\x00",
+        "data",
+        "\x02\x00\x00\x00",
+        "\x00\x00"
+    );
+    let (url, task) = server(vec![
+        ok(r#"{"model":"station","architecture":"aarch64","features":["microphone.capture"]}"#),
+        ok(r#"[{"id":"mic0"}]"#),
+        ok(wav),
+    ])
+    .await;
+    let client = Luna::new(&url, "station", None).unwrap();
+    assert_eq!(client.record(1, None).await.unwrap(), wav.as_bytes());
+    task.await.unwrap();
+}
