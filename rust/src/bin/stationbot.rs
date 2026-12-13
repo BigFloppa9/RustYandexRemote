@@ -108,8 +108,23 @@ async fn serve(config: Config) -> Result<(), String> {
     outcome
 }
 
-#[tokio::main]
-async fn main() -> ExitCode {
+fn main() -> ExitCode {
+    // Unoptimised async state machines are large; give worker threads a generous stack.
+    let runtime = match tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .thread_stack_size(16 * 1024 * 1024)
+        .build()
+    {
+        Ok(runtime) => runtime,
+        Err(_) => {
+            eprintln!("Не удалось запустить асинхронный рантайм");
+            return ExitCode::from(1);
+        }
+    };
+    runtime.block_on(entry())
+}
+
+async fn entry() -> ExitCode {
     let mut config_path = PathBuf::from("config.toml");
     let mut command = "run".to_owned();
     let mut args = std::env::args().skip(1);

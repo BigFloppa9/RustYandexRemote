@@ -1304,10 +1304,8 @@ impl Bot {
                 next_prune = std::time::Instant::now() + Duration::from_secs(3600);
             }
             let due = self.svc.db(|s| s.due_timers(now())).unwrap_or_default();
-            let mut sent: HashMap<String, &str> = HashMap::new();
             for timer in due {
                 let status = self.deliver(&timer).await;
-                sent.insert(timer.id.clone(), status);
                 let _ = self.svc.db(|s| s.finish_timer(&timer.id, status));
             }
             tokio::select! {
