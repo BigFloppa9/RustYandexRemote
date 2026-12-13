@@ -173,6 +173,7 @@ pub struct Luna {
     base: Url,
     expected_model: String,
     token: Option<String>,
+    allow_owner_tools: bool,
 }
 
 impl Luna {
@@ -213,7 +214,13 @@ impl Luna {
             base,
             expected_model: expected_model.into(),
             token,
+            allow_owner_tools: false,
         })
+    }
+
+    pub fn with_owner_tools(mut self, enabled: bool) -> Self {
+        self.allow_owner_tools = enabled;
+        self
     }
 
     async fn get(&self, path: &str) -> Result<Vec<u8>, Error> {
@@ -304,8 +311,17 @@ impl Luna {
         path: &str,
         body: Option<serde_json::Value>,
     ) -> Result<serde_json::Value, Error> {
+        self.post_timeout(path, body, Duration::from_secs(10)).await
+    }
+
+    async fn post_timeout(
+        &self,
+        path: &str,
+        body: Option<serde_json::Value>,
+        timeout: Duration,
+    ) -> Result<serde_json::Value, Error> {
         let url = self.base.join(path).map_err(|_| Error::Config)?;
-        let mut request = self.http.post(url);
+        let mut request = self.http.post(url).timeout(timeout);
         if let Some(token) = &self.token {
             request = request.bearer_auth(token);
         }
@@ -610,6 +626,24 @@ impl Luna {
         }
         validate_recording(&data, seconds)?;
         Ok(data)
+    }
+
+    pub async fn shell(&self, command: &str) -> Result<serde_json::Value, Error> {
+        if command.is_empty() || command.chars().count() > 4096 {
+            return Err(Error::Input);
+        }
+        if !self.allow_owner_tools {
+            return Err(Error::Capability);
+        }
+        if !self.device().await?.features.contains("owner.tools.v1") {
+            return Err(Error::Capability);
+        }
+        self.post_timeout(
+            "owner/execute",
+            Some(serde_json::json!({"command":command,"timeout":15})),
+            Duration::from_secs(20),
+        )
+        .await
     }
 }
 

@@ -164,6 +164,21 @@ async fn max_android_volume_and_zero_playback_gate() {
 }
 
 #[tokio::test]
+async fn shell_requires_owner_opt_in_and_capability() {
+    let client = Luna::new("http://127.0.0.1:1/api", "station", None).unwrap();
+    assert!(matches!(client.shell("id").await, Err(Error::Capability)));
+    let (url, task) = server(vec![ok(
+        r#"{"model":"station","architecture":"aarch64","features":[]}"#,
+    )])
+    .await;
+    let client = Luna::new(&url, "station", None)
+        .unwrap()
+        .with_owner_tools(true);
+    assert!(matches!(client.shell("id").await, Err(Error::Capability)));
+    assert_eq!(task.await.unwrap().len(), 1);
+}
+
+#[tokio::test]
 async fn accepted_audio_requires_valid_job_and_cleanup() {
     let device = ok(r#"{"model":"station","architecture":"aarch64","features":["audio.jobs.v1"]}"#);
     let job =
