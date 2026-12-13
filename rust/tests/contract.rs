@@ -134,3 +134,54 @@ async fn clock_mutation_checks_live_availability_and_valid_time() {
     ));
     assert_eq!(task.await.unwrap().len(), 2);
 }
+
+#[tokio::test]
+async fn plum_audio_fails_closed_before_playback() {
+    let (url, task) = server(vec![ok(
+        r#"{"model":"yandexplum","architecture":"aarch64","features":["audio.jobs.v1"]}"#,
+    )])
+    .await;
+    let client = Luna::new(&url, "yandexplum", None).unwrap();
+    assert!(matches!(
+        client.play(vec![0; 44], "key").await,
+        Err(Error::Capability)
+    ));
+    assert_eq!(task.await.unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn accepted_audio_requires_valid_job_and_cleanup() {
+    let device = ok(r#"{"model":"station","architecture":"aarch64","features":["audio.jobs.v1"]}"#);
+    let job =
+        ok(r#"{"id":"f4699352-dc59-4760-8c82-bf53e2bfcf0f","state":"queued","cleanup":"pending"}"#);
+    let (url, task) = server(vec![device, job]).await;
+    let client = Luna::new(&url, "station", None).unwrap();
+    let result = client.play(vec![0; 44], "test-key").await.unwrap();
+    assert_eq!(result.state, "queued");
+    let requests = task.await.unwrap();
+    assert!(requests[1].starts_with("POST /api/audio/jobs "));
+    assert!(requests[1]
+        .to_lowercase()
+        .contains("idempotency-key: test-key"));
+}
+
+#[tokio::test]
+async fn audio_status_and_cancel_validate_job_state() {
+    let id = "f4699352-dc59-4760-8c82-bf53e2bfcf0f";
+    let status = ok(
+        r#"{"id":"f4699352-dc59-4760-8c82-bf53e2bfcf0f","state":"succeeded","cleanup":"complete"}"#,
+    );
+    let cancelled = ok(
+        r#"{"id":"f4699352-dc59-4760-8c82-bf53e2bfcf0f","state":"cancelled","cleanup":"pending"}"#,
+    );
+    let (url, task) = server(vec![status, cancelled]).await;
+    let client = Luna::new(&url, "station", None).unwrap();
+    assert!(matches!(
+        client.audio_status("../device").await,
+        Err(Error::Input)
+    ));
+    assert_eq!(client.audio_status(id).await.unwrap().cleanup, "complete");
+    assert_eq!(client.cancel_audio(id).await.unwrap().state, "cancelled");
+    let requests = task.await.unwrap();
+    assert!(requests[1].starts_with(&format!("POST /api/audio/jobs/{id}/cancel ")));
+}

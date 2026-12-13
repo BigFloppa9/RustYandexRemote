@@ -64,6 +64,27 @@ pub struct Clock {
     pub segments: Vec<String>,
 }
 
+#[derive(Debug, Deserialize)]
+pub struct AudioJob {
+    pub id: String,
+    pub state: String,
+    pub cleanup: String,
+}
+
+impl AudioJob {
+    fn validate(self) -> Result<Self, Error> {
+        uuid::Uuid::parse_str(&self.id).map_err(|_| Error::Response)?;
+        if !matches!(
+            self.state.as_str(),
+            "queued" | "playing" | "succeeded" | "failed" | "cancelled" | "interrupted"
+        ) || !matches!(self.cleanup.as_str(), "pending" | "complete" | "failed")
+        {
+            return Err(Error::Response);
+        }
+        Ok(self)
+    }
+}
+
 pub struct Luna {
     http: reqwest::Client,
     base: Url,
@@ -113,19 +134,22 @@ impl Luna {
     }
 
     async fn get(&self, path: &str) -> Result<Vec<u8>, Error> {
-        // Only fixed paths are accepted; no caller-controlled URL or redirect.
-        if !RETRY_GET.contains(&path) {
+        let job_path = path
+            .strip_prefix("audio/jobs/")
+            .is_some_and(|id| uuid::Uuid::parse_str(id).is_ok());
+        if !RETRY_GET.contains(&path) && path != "audio/jobs" && !job_path {
             return Err(Error::Config);
         }
         let url = self.base.join(path).map_err(|_| Error::Config)?;
-        for attempt in 0..2 {
+        let attempts = if RETRY_GET.contains(&path) { 2 } else { 1 };
+        for attempt in 0..attempts {
             let mut request = self.http.get(url.clone());
             if let Some(token) = &self.token {
                 request = request.bearer_auth(token);
             }
             match request.send().await {
                 Ok(response) => {
-                    if response.status().is_server_error() && attempt == 0 {
+                    if response.status().is_server_error() && attempt + 1 < attempts {
                         tokio::time::sleep(Duration::from_millis(150)).await;
                         continue;
                     }
@@ -150,7 +174,9 @@ impl Luna {
                     }
                     return Ok(data);
                 }
-                Err(_) if attempt == 0 => tokio::time::sleep(Duration::from_millis(150)).await,
+                Err(_) if attempt + 1 < attempts => {
+                    tokio::time::sleep(Duration::from_millis(150)).await
+                }
                 Err(_) => return Err(Error::Transport),
             }
         }
@@ -317,5 +343,80 @@ impl Luna {
             }
             None => self.post("clock/off", None).await,
         }
+    }
+
+    pub async fn play(&self, wav: Vec<u8>, idempotency_key: &str) -> Result<AudioJob, Error> {
+        let device = self.device().await?;
+        if !device.features.contains("audio.jobs.v1") {
+            return Err(Error::Capability);
+        }
+        // Plum uses a separate software-volume mitigation in the Python bot. Until that
+        // mitigation is ported and verified, refuse playback rather than bypass it.
+        if device.model == "yandexplum" {
+            return Err(Error::Capability);
+        }
+        if !(44..=64 * 1024 * 1024).contains(&wav.len())
+            || idempotency_key.is_empty()
+            || idempotency_key.len() > 128
+            || !idempotency_key.bytes().all(|b| b.is_ascii_graphic())
+        {
+            return Err(Error::Input);
+        }
+        let url = self.base.join("audio/jobs").map_err(|_| Error::Config)?;
+        let mut request = self
+            .http
+            .post(url)
+            .timeout(Duration::from_secs(60))
+            .header("Content-Type", "audio/wav")
+            .header("Idempotency-Key", idempotency_key)
+            .body(wav);
+        if let Some(token) = &self.token {
+            request = request.bearer_auth(token);
+        }
+        let response = request.send().await.map_err(|_| Error::Unknown)?;
+        let code = response.status().as_u16();
+        if !matches!(code, 200..=202) {
+            return Err(Error::Status(code));
+        }
+        if response
+            .content_length()
+            .is_some_and(|n| n > JSON_LIMIT as u64)
+        {
+            return Err(Error::TooLarge);
+        }
+        let mut data = Vec::new();
+        let mut stream = response.bytes_stream();
+        while let Some(chunk) = stream.next().await {
+            let chunk = chunk.map_err(|_| Error::Unknown)?;
+            if chunk.len() > JSON_LIMIT.saturating_sub(data.len()) {
+                return Err(Error::TooLarge);
+            }
+            data.extend_from_slice(&chunk);
+        }
+        let job: AudioJob = serde_json::from_slice(&data).map_err(|_| Error::Response)?;
+        job.validate()
+    }
+
+    pub async fn audio_jobs(&self) -> Result<Vec<AudioJob>, Error> {
+        if !self.device().await?.features.contains("audio.jobs.v1") {
+            return Err(Error::Capability);
+        }
+        let jobs: Vec<AudioJob> =
+            serde_json::from_slice(&self.get("audio/jobs").await?).map_err(|_| Error::Response)?;
+        jobs.into_iter().map(AudioJob::validate).collect()
+    }
+
+    pub async fn audio_status(&self, id: &str) -> Result<AudioJob, Error> {
+        let id = uuid::Uuid::parse_str(id).map_err(|_| Error::Input)?;
+        let data = self.get(&format!("audio/jobs/{id}")).await?;
+        let job: AudioJob = serde_json::from_slice(&data).map_err(|_| Error::Response)?;
+        job.validate()
+    }
+
+    pub async fn cancel_audio(&self, id: &str) -> Result<AudioJob, Error> {
+        let id = uuid::Uuid::parse_str(id).map_err(|_| Error::Input)?;
+        let value = self.post(&format!("audio/jobs/{id}/cancel"), None).await?;
+        let job: AudioJob = serde_json::from_value(value).map_err(|_| Error::Response)?;
+        job.validate()
     }
 }
