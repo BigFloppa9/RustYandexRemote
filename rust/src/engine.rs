@@ -146,6 +146,18 @@ impl Engine {
                     .collect(),
             );
         }
+        if self.stations.len() > 1 {
+            let mut stations: Vec<_> = self.stations.iter().collect();
+            stations.sort_by(|a, b| a.0.cmp(b.0));
+            buttons.extend(stations.into_iter().map(|(id, station)| {
+                vec![make(
+                    &format!("📍 {}", station.label),
+                    "select",
+                    vec![id.clone()],
+                    true,
+                )]
+            }));
+        }
         Ok(View {
             text: format!("🏠 <b>Управление станцией</b>\n📍 {}", escape_html(&label)),
             buttons,
@@ -178,6 +190,29 @@ impl Engine {
             .await
             .resolve(data, user, &station, now)
             .map_err(|_| EngineError::Invalid)?;
+        if intent.action == "select" {
+            if intent.args.len() != 1 {
+                return Err(EngineError::Invalid);
+            }
+            let target = self
+                .stations
+                .get(&intent.args[0])
+                .ok_or(EngineError::Invalid)?;
+            let store = self.store.lock().await;
+            store.require(user, Role::Viewer).map_err(map_store)?;
+            if store
+                .selected(user, &self.default_station)
+                .map_err(map_store)?
+                != station
+            {
+                return Err(EngineError::Invalid);
+            }
+            store.select(user, &intent.args[0]).map_err(map_store)?;
+            return Ok(format!(
+                "📍 Выбрана станция: {}",
+                escape_html(&target.label)
+            ));
+        }
         let mut text = format!("/{}", intent.action);
         for arg in intent.args {
             text.push(' ');

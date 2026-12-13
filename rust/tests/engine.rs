@@ -136,3 +136,55 @@ async fn repeated_telegram_update_does_not_repeat_device_request() {
     ));
     task.await.unwrap();
 }
+
+#[tokio::test]
+async fn station_selection_is_user_bound_and_invalidates_old_station_buttons() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = Store::open(&temp.path().join("db"), 1).unwrap();
+    let mut stations = HashMap::new();
+    for (id, label) in [("mini", "Мини"), ("station2", "Станция 2")] {
+        let client = Luna::new("http://127.0.0.1:1/api", "model", None).unwrap();
+        stations.insert(id.into(), Arc::new(Station::new(label.into(), client)));
+    }
+    let engine = Engine::new(store, stations, "mini".into(), 100).unwrap();
+    let menu = engine.menu(1, 1, "private", Instant::now()).await.unwrap();
+    let select = menu
+        .buttons
+        .iter()
+        .flatten()
+        .find(|b| b.text.contains("Станция 2"))
+        .unwrap();
+    let result = engine
+        .callback(Callback {
+            user: 1,
+            chat: 1,
+            chat_type: "private",
+            data: &select.callback,
+            request_id: "click",
+            now: Instant::now(),
+            wall_now: 200.0,
+        })
+        .await
+        .unwrap();
+    assert!(result.contains("Станция 2"));
+    assert!(matches!(
+        engine
+            .callback(Callback {
+                user: 1,
+                chat: 1,
+                chat_type: "private",
+                data: &menu.buttons[0][0].callback,
+                request_id: "old",
+                now: Instant::now(),
+                wall_now: 200.0
+            })
+            .await,
+        Err(EngineError::Invalid)
+    ));
+    assert!(engine
+        .menu(1, 1, "private", Instant::now())
+        .await
+        .unwrap()
+        .text
+        .contains("Станция 2"));
+}
