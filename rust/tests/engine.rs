@@ -53,6 +53,34 @@ async fn unauthorized_and_stale_messages_do_not_touch_station() {
 }
 
 #[tokio::test]
+async fn viewer_cannot_change_volume_or_led() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("db");
+    drop(Store::open(&path, 1).unwrap());
+    let db = rusqlite::Connection::open(&path).unwrap();
+    db.execute("INSERT INTO members VALUES (2,'viewer')", [])
+        .unwrap();
+    drop(db);
+    let store = Store::open(&path, 1).unwrap();
+    let client = Luna::new("http://127.0.0.1:1/api", "model", None).unwrap();
+    let mut stations = HashMap::new();
+    stations.insert("mini".into(), Arc::new(Station::new("Мини".into(), client)));
+    let engine = Engine::new(store, stations, "mini".into(), 100).unwrap();
+    assert!(matches!(
+        engine.handle(message(2, "/volume 25", "a")).await,
+        Err(EngineError::Forbidden)
+    ));
+    assert!(matches!(
+        engine.handle(message(2, "/led ring #ff0000", "b")).await,
+        Err(EngineError::Forbidden)
+    ));
+    assert!(matches!(
+        engine.handle(message(2, "/clock 12:00", "c")).await,
+        Err(EngineError::Forbidden)
+    ));
+}
+
+#[tokio::test]
 async fn repeated_telegram_update_does_not_repeat_device_request() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();

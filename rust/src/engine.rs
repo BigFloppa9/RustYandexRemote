@@ -80,6 +80,8 @@ impl Engine {
             "/start" | "/menu" | "/status" => Role::Viewer,
             "/volume" if args.is_empty() => Role::Viewer,
             "/volume" => Role::Operator,
+            "/clock" if args.is_empty() => Role::Viewer,
+            "/clock" | "/led" => Role::Operator,
             _ => return Err(EngineError::Invalid),
         };
         let (station_id, station) = {
@@ -109,6 +111,14 @@ impl Engine {
         } else {
             None
         };
+        if command == "/clock" && args.len() > 1 {
+            return Err(EngineError::Invalid);
+        }
+        if command == "/led" && args.len() != 2 {
+            return Err(EngineError::Invalid);
+        }
+        let is_mutation =
+            percent.is_some() || command == "/led" || (command == "/clock" && !args.is_empty());
         let _station_guard = station.operation.lock().await;
         {
             let store = self.store.lock().await;
@@ -137,11 +147,41 @@ impl Engine {
                 None => station.client.volume().await,
             }
             .map(|v| format!("🔉 Громкость: {v}%")),
+            "/clock" if args.is_empty() => station
+                .client
+                .clock()
+                .await
+                .map(|_| "🕒 Часы доступны".to_owned()),
+            "/clock" => station
+                .client
+                .set_clock(if args[0] == "off" {
+                    None
+                } else {
+                    Some(args[0])
+                })
+                .await
+                .map(|_| "🕒 Команда часов выполнена".to_owned()),
+            "/led" => station
+                .client
+                .led(
+                    args[0],
+                    if args[1] == "off" {
+                        None
+                    } else {
+                        Some(args[1])
+                    },
+                )
+                .await
+                .map(|_| "🌈 Команда подсветки выполнена".to_owned()),
             _ => unreachable!(),
         };
         let status = match &result {
             Ok(_) => "ok",
-            Err(Error::Unknown | Error::Transport) if percent.is_some() => "unknown",
+            Err(Error::Unknown | Error::Transport | Error::Response | Error::TooLarge)
+                if is_mutation =>
+            {
+                "unknown"
+            }
             Err(_) => "failed",
         };
         self.store
