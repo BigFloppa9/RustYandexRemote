@@ -150,6 +150,95 @@ fn led_effect_drives_the_ring_and_off_releases_it() {
     });
 }
 
+/// Every page reachable from the main menu must be a valid Telegram payload: bounded text,
+/// well-formed HTML, callback data within 64 bytes, no raw JSON leaking to the chat.
+#[test]
+fn every_menu_page_is_a_valid_telegram_payload() {
+    run(async {
+        let f = Fixture::start().await;
+        f.push(message(1, 1, 300, "/start"));
+        assert!(f.saw("Управление станцией").await);
+        let menu = f.telegram.matching("/sendMessage")[0].text();
+        let value: Value = serde_json::from_str(&menu).unwrap();
+        let mut pages: Vec<String> = value["reply_markup"]["inline_keyboard"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|row| row.as_array().unwrap())
+            .filter_map(|b| b["callback_data"].as_str().map(str::to_owned))
+            .collect();
+        for extra in ["stations", "access", "features", "help"] {
+            if !pages.iter().any(|p| p == extra) {
+                pages.push(extra.to_owned());
+            }
+        }
+        assert!(pages.len() >= 15, "{pages:?}");
+        for (n, data) in pages.iter().enumerate() {
+            tokio::time::sleep(std::time::Duration::from_millis(120)).await;
+            f.push(callback(10 + n as u64, 1, &format!("cb{n}"), data));
+        }
+        let expected = pages.len();
+        assert!(
+            wait_for(|| {
+                f.telegram.matching("/editMessageText").len()
+                    + f.telegram.matching("/sendMessage").len()
+                    > expected
+            })
+            .await
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+        let mut checked = 0;
+        for request in f
+            .telegram
+            .matching("/editMessageText")
+            .into_iter()
+            .chain(f.telegram.matching("/sendMessage"))
+        {
+            let body: Value = serde_json::from_slice(&request.body).unwrap();
+            let text = body["text"].as_str().unwrap();
+            assert!(text.chars().count() <= 4096);
+            assert_eq!(body["parse_mode"], "HTML");
+            assert!(!text.trim_start().starts_with('{'), "raw JSON: {text}");
+            // A refusal because the mock station lacks a capability is a valid card; transport
+            // or HTTP failures are not.
+            assert!(
+                !text.contains("HTTP") && !text.contains("Нет ответа LUNA"),
+                "{text} {:?}",
+                f.luna
+                    .requests()
+                    .iter()
+                    .map(|r| format!("{} {}", r.method, r.path))
+                    .collect::<Vec<_>>()
+            );
+            let mut stack: Vec<String> = Vec::new();
+            let mut rest = text;
+            while let Some(open) = rest.find('<') {
+                let close = rest[open..].find('>').expect("unterminated tag") + open;
+                let tag = &rest[open + 1..close];
+                if let Some(name) = tag.strip_prefix('/') {
+                    assert_eq!(stack.pop().as_deref(), Some(name), "{text}");
+                } else {
+                    let name = tag.split_whitespace().next().unwrap();
+                    assert!(matches!(name, "b" | "i" | "code" | "pre" | "a"), "{tag}");
+                    stack.push(name.to_owned());
+                }
+                rest = &rest[close + 1..];
+            }
+            assert!(stack.is_empty(), "{text}");
+            assert!(!rest.contains('>') && !rest.contains('<'), "{text}");
+            if let Some(rows) = body["reply_markup"]["inline_keyboard"].as_array() {
+                for button in rows.iter().flat_map(|row| row.as_array().unwrap()) {
+                    assert!(button["callback_data"].as_str().unwrap().len() <= 64);
+                    assert!(!button["text"].as_str().unwrap().is_empty());
+                }
+            }
+            checked += 1;
+        }
+        assert!(checked > pages.len());
+        f.stop().await;
+    });
+}
+
 /// Read-only smoke against real hardware. Needs STATIONBOT_LIVE_URL and STATIONBOT_LIVE_MODEL;
 /// run with `cargo test --test bot_flow live -- --ignored`.
 #[test]

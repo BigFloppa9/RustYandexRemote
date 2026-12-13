@@ -36,6 +36,11 @@ async fn luna() -> Mock {
             Reply::json(&value.to_string())
         }
         ("GET", "/api/clock") => Reply::json(r#"{"available":false}"#),
+        ("GET", "/api/media") => Reply::json(r#"{"state":"stopped"}"#),
+        ("GET", "/api/sensors") => Reply::json(
+            r#"[{"id":"temperature:z0","kind":"temperature","unit":"celsius","value":36.0}]"#,
+        ),
+        ("GET", "/api/plugins") => Reply::json("[]"),
         ("GET", "/api/microphone/devices") => Reply::json(r#"[{"id":"mic0"}]"#),
         ("POST", "/api/microphone/record") => Reply::bytes(wav(5)),
         ("POST", p) if p.starts_with("/api/led/") => Reply::json("{}"),
