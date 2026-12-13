@@ -4,6 +4,7 @@ pub mod backup;
 pub mod config;
 pub mod display;
 pub mod engine;
+pub mod gate;
 pub mod instance;
 pub mod poll_slice;
 pub mod store;

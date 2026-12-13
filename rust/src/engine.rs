@@ -1,10 +1,15 @@
 //! Experimental pure command slice. No polling, network delivery, or production switch.
 use crate::{
+    gate::Gate,
     store::{Role, Store, StoreError},
     ui_intent::{Intent, Intents},
     Error, Luna,
 };
-use std::{collections::HashMap, sync::Arc, time::Instant};
+use std::{
+    collections::HashMap,
+    sync::Arc,
+    time::{Duration, Instant},
+};
 use tokio::sync::Mutex;
 
 #[derive(Debug)]
@@ -12,6 +17,7 @@ pub enum EngineError {
     Forbidden,
     Invalid,
     Duplicate,
+    Busy,
     Unknown,
     Device(Error),
 }
@@ -38,6 +44,8 @@ pub struct Engine {
     default_station: String,
     started_at: i64,
     intents: Mutex<Intents>,
+    gate: Gate,
+    rate: Duration,
 }
 
 pub struct Message<'a> {
@@ -99,7 +107,17 @@ impl Engine {
             default_station,
             started_at,
             intents: Mutex::new(Intents::default()),
+            gate: Gate::default(),
+            rate: Duration::from_secs(1),
         })
+    }
+
+    pub fn with_rate(mut self, rate: Duration) -> Result<Self, EngineError> {
+        if !(Duration::from_millis(100)..=Duration::from_secs(60)).contains(&rate) {
+            return Err(EngineError::Invalid);
+        }
+        self.rate = rate;
+        Ok(self)
     }
 
     pub async fn menu(
@@ -283,6 +301,10 @@ impl Engine {
         }
         let is_mutation =
             percent.is_some() || command == "/led" || (command == "/clock" && !args.is_empty());
+        let _permit = self
+            .gate
+            .acquire(message.user, is_mutation, self.rate, Instant::now())
+            .ok_or(EngineError::Busy)?;
         let _station_guard = station.operation.lock().await;
         {
             let store = self.store.lock().await;

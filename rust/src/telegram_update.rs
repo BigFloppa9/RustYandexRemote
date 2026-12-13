@@ -27,6 +27,7 @@ fn error_text(error: &EngineError) -> &'static str {
     match error {
         EngineError::Forbidden => "⚠️ Доступ к действию не предоставлен.",
         EngineError::Duplicate => "⚠️ Эта команда уже обработана.",
+        EngineError::Busy => "⏳ Дождитесь завершения предыдущей команды.",
         EngineError::Invalid => "⚠️ Действие недоступно или кнопка устарела. Откройте /menu.",
         EngineError::Unknown | EngineError::Device(crate::Error::Unknown) => {
             "⚠️ Результат действия неизвестен. Проверьте состояние станции перед повтором."
