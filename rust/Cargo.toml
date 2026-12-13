@@ -15,6 +15,8 @@ url = "2"
 uuid = { version = "1", features = ["v4"] }
 hound = "3.5"
 rusqlite = { version = "0.32", features = ["bundled"] }
+toml = "0.8"
+chrono-tz = "0.10"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "io-util"] }

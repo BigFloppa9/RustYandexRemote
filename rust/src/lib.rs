@@ -1,4 +1,5 @@
 //! Experimental LUNA HTTP adapter. This is not yet a Telegram bot.
+pub mod config;
 pub mod store;
 use futures_util::StreamExt;
 use serde::Deserialize;
