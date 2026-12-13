@@ -121,6 +121,16 @@ fn normalize_wav(data: &[u8]) -> Result<Vec<u8>, AudioError> {
     Err(AudioError::Invalid)
 }
 
+/// Playback length of a PCM WAV in seconds, when the header is valid.
+pub fn wav_duration(data: &[u8]) -> Option<f64> {
+    let reader = hound::WavReader::new(std::io::Cursor::new(data)).ok()?;
+    let spec = reader.spec();
+    if spec.sample_rate == 0 {
+        return None;
+    }
+    Some(f64::from(reader.duration()) / f64::from(spec.sample_rate))
+}
+
 pub async fn convert(data: Vec<u8>) -> Result<Vec<u8>, AudioError> {
     if data.is_empty() || data.len() > INPUT_LIMIT {
         return Err(AudioError::Invalid);

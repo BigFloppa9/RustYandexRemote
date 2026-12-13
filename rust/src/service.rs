@@ -780,6 +780,14 @@ impl Service {
         Ok(Output::Json(result))
     }
 
+    /// One JPEG frame from the host camera configured for this station.
+    pub async fn snapshot(&self, rt: &StationRt) -> BotResult<Vec<u8>> {
+        match self.camera(rt, "photo", &[]).await? {
+            Output::Bytes(frame) => Ok(frame),
+            Output::Json(_) => Err(BotError::Internal),
+        }
+    }
+
     async fn camera(&self, rt: &StationRt, action: &str, args: &[String]) -> BotResult<Output> {
         if rt.camera_input.is_empty() {
             return Err(BotError::unavailable(
