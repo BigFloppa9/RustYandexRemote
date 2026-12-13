@@ -5,6 +5,7 @@ pub mod engine;
 pub mod instance;
 pub mod store;
 pub mod telegram_api;
+pub mod telegram_update;
 pub mod ui_intent;
 use futures_util::StreamExt;
 use serde::Deserialize;
