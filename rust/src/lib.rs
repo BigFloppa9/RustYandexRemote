@@ -1,5 +1,6 @@
 //! Experimental LUNA HTTP adapter. This is not yet a Telegram bot.
 pub mod audio;
+pub mod backup;
 pub mod config;
 pub mod display;
 pub mod engine;
