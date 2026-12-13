@@ -188,3 +188,20 @@ async fn station_selection_is_user_bound_and_invalidates_old_station_buttons() {
         .text
         .contains("Станция 2"));
 }
+
+#[tokio::test]
+async fn removed_station_selection_falls_back_to_configured_default() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = Store::open(&temp.path().join("db"), 1).unwrap();
+    store.select(1, "removed").unwrap();
+    let client = Luna::new("http://127.0.0.1:1/api", "model", None).unwrap();
+    let mut stations = HashMap::new();
+    stations.insert("mini".into(), Arc::new(Station::new("Мини".into(), client)));
+    let engine = Engine::new(store, stations, "mini".into(), 100).unwrap();
+    assert!(engine
+        .menu(1, 1, "private", Instant::now())
+        .await
+        .unwrap()
+        .text
+        .contains("Мини"));
+}

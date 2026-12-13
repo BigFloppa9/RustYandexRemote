@@ -71,6 +71,16 @@ pub struct View {
 }
 
 impl Engine {
+    fn selected_station(&self, store: &Store, user: i64) -> Result<String, EngineError> {
+        let id = store
+            .selected(user, &self.default_station)
+            .map_err(map_store)?;
+        Ok(if self.stations.contains_key(&id) {
+            id
+        } else {
+            self.default_station.clone()
+        })
+    }
     pub fn started_at(&self) -> i64 {
         self.started_at
     }
@@ -108,9 +118,7 @@ impl Engine {
                 .role(user)
                 .map_err(map_store)?
                 .ok_or(EngineError::Forbidden)?;
-            let station_id = store
-                .selected(user, &self.default_station)
-                .map_err(map_store)?;
+            let station_id = self.selected_station(&store, user)?;
             let label = self
                 .stations
                 .get(&station_id)
@@ -180,9 +188,7 @@ impl Engine {
         let station = {
             let store = self.store.lock().await;
             store.require(user, Role::Viewer).map_err(map_store)?;
-            store
-                .selected(user, &self.default_station)
-                .map_err(map_store)?
+            self.selected_station(&store, user)?
         };
         let intent = self
             .intents
@@ -200,11 +206,7 @@ impl Engine {
                 .ok_or(EngineError::Invalid)?;
             let store = self.store.lock().await;
             store.require(user, Role::Viewer).map_err(map_store)?;
-            if store
-                .selected(user, &self.default_station)
-                .map_err(map_store)?
-                != station
-            {
+            if self.selected_station(&store, user)? != station {
                 return Err(EngineError::Invalid);
             }
             store.select(user, &intent.args[0]).map_err(map_store)?;
@@ -251,9 +253,7 @@ impl Engine {
         let (station_id, station) = {
             let store = self.store.lock().await;
             store.require(message.user, minimum).map_err(map_store)?;
-            let id = store
-                .selected(message.user, &self.default_station)
-                .map_err(map_store)?;
+            let id = self.selected_station(&store, message.user)?;
             let station = self.stations.get(&id).ok_or(EngineError::Invalid)?.clone();
             (id, station)
         };
