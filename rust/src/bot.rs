@@ -262,12 +262,16 @@ impl Bot {
         if chat.get("type")?.as_str()? != "private" {
             return None;
         }
-        let from = message.get("from")?;
+        // For a callback the message was sent by the bot; the pressing user is set by the caller.
+        let from = message.get("from").cloned().unwrap_or(Value::Null);
+        if callback.is_none() && from.is_null() {
+            return None;
+        }
         Some(Msg {
             chat: field_int(chat, "id"),
             id: field_int(message, "message_id"),
-            user: from.get("id")?.as_i64()?,
-            username: field_str(from, "username"),
+            user: from.get("id").and_then(Value::as_i64).unwrap_or(0),
+            username: field_str(&from, "username"),
             date: field_int(message, "date"),
             text: message
                 .get("text")
