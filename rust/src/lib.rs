@@ -230,7 +230,11 @@ impl Luna {
         let job_path = path
             .strip_prefix("audio/jobs/")
             .is_some_and(|id| uuid::Uuid::parse_str(id).is_ok());
-        if !RETRY_GET.contains(&path) && path != "audio/jobs" && !job_path {
+        if !RETRY_GET.contains(&path)
+            && path != "audio/jobs"
+            && !job_path
+            && !matches!(path, "owner/system" | "owner/phase")
+        {
             return Err(Error::Config);
         }
         let url = self.base.join(path).map_err(|_| Error::Config)?;
@@ -572,6 +576,17 @@ impl Luna {
         job.validate()
     }
 
+    pub async fn stop_audio(&self) -> Result<Vec<AudioJob>, Error> {
+        let jobs = self.audio_jobs().await?;
+        let mut results = Vec::new();
+        for job in jobs {
+            if matches!(job.state.as_str(), "queued" | "playing") {
+                results.push(self.cancel_audio(&job.id).await?);
+            }
+        }
+        Ok(results)
+    }
+
     pub async fn microphone_devices(&self) -> Result<Vec<serde_json::Value>, Error> {
         if !self.device().await?.features.contains("microphone.capture") {
             return Err(Error::Capability);
@@ -647,6 +662,20 @@ impl Luna {
             Duration::from_secs(20),
         )
         .await
+    }
+
+    pub async fn owner_status(&self, phase: bool) -> Result<serde_json::Value, Error> {
+        if !self.allow_owner_tools {
+            return Err(Error::Capability);
+        }
+        let device = self.device().await?;
+        if !device.features.contains("owner.tools.v1")
+            || (phase && !device.features.contains("owner.speech.phase.v1"))
+        {
+            return Err(Error::Capability);
+        }
+        let path = if phase { "owner/phase" } else { "owner/system" };
+        serde_json::from_slice(&self.get(path).await?).map_err(|_| Error::Response)
     }
 }
 

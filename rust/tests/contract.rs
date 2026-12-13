@@ -179,6 +179,22 @@ async fn shell_requires_owner_opt_in_and_capability() {
 }
 
 #[tokio::test]
+async fn speech_phase_requires_both_owner_and_phase_capabilities() {
+    let (url, task) = server(vec![ok(
+        r#"{"model":"station","architecture":"aarch64","features":["owner.tools.v1"]}"#,
+    )])
+    .await;
+    let client = Luna::new(&url, "station", None)
+        .unwrap()
+        .with_owner_tools(true);
+    assert!(matches!(
+        client.owner_status(true).await,
+        Err(Error::Capability)
+    ));
+    assert_eq!(task.await.unwrap().len(), 1);
+}
+
+#[tokio::test]
 async fn accepted_audio_requires_valid_job_and_cleanup() {
     let device = ok(r#"{"model":"station","architecture":"aarch64","features":["audio.jobs.v1"]}"#);
     let job =
