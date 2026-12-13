@@ -5,6 +5,7 @@ import asyncio
 import contextlib
 import json
 import logging
+import shutil
 import sys
 from pathlib import Path
 
@@ -16,7 +17,13 @@ from .store import Store
 
 
 async def doctor(config: Config) -> int:
-    result = {"contract_commit": CONTRACT_COMMIT, "stations": {}}
+    result = {"contract_commit": CONTRACT_COMMIT, "stations": {},
+              "host_dependencies": {
+                  "ffmpeg": {"available": bool(shutil.which("ffmpeg")),
+                             "needed_for": "конвертация аудио и голосовых файлов"},
+                  "espeak-ng": {"available": bool(shutil.which("espeak-ng")),
+                                "needed_for": "синтез речи TTS"},
+              }}
     failed = False
     for station in config.stations:
         client = Luna(station)
