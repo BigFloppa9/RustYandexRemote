@@ -7,6 +7,12 @@ an initial audio job client and bounded PCM recording. Plum playback is delibera
 the existing software volume mitigation is ported. The
 current tests use a local mock server; no station actions were performed.
 
+On 2026-12-13 the standalone `luna-readonly-check` was run in CT126
+against the existing LUNA tunnels. It read model, feature count and volume
+on Mini 3 Pro and Station 2; no device settings were changed. The running
+Python bot remained active. This does not qualify audio, LED, Telegram or
+the Rust adapter as a production replacement.
+
 Run `cargo test --locked` and `cargo clippy --locked --all-targets -- -D warnings`.
 The development environment used rustc/cargo 1.99.1 on WSL x86_64.
 
