@@ -125,6 +125,19 @@ impl Config {
         Ok(())
     }
 
+    pub fn telegram_proxy(&self) -> Result<Option<String>, ConfigError> {
+        if self.bot.telegram_proxy_env.is_empty() {
+            return Ok(None);
+        }
+        let proxy =
+            std::env::var(&self.bot.telegram_proxy_env).map_err(|_| ConfigError::Invalid)?;
+        let parsed = url::Url::parse(&proxy).map_err(|_| ConfigError::Invalid)?;
+        if !matches!(parsed.scheme(), "http" | "socks5") || parsed.host_str().is_none() {
+            return Err(ConfigError::Invalid);
+        }
+        Ok(Some(proxy))
+    }
+
     pub fn telegram_token(&self) -> Result<String, ConfigError> {
         let token = std::env::var(&self.bot.token_env).map_err(|_| ConfigError::Invalid)?;
         let (prefix, suffix) = token.split_once(':').ok_or(ConfigError::Invalid)?;

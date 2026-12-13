@@ -1,13 +1,16 @@
 //! Experimental LUNA HTTP adapter. This is not yet a Telegram bot.
 pub mod assets;
+pub mod assistant;
 pub mod audio;
 pub mod backup;
 pub mod config;
+pub mod discovery;
 pub mod display;
 pub mod engine;
 pub mod errors;
 pub mod gate;
 pub mod instance;
+pub mod legacy_history;
 pub mod poll_slice;
 pub mod presentation;
 pub mod store;
@@ -80,11 +83,15 @@ pub struct Clock {
     pub segments: Vec<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, serde::Serialize)]
 pub struct AudioJob {
     pub id: String,
     pub state: String,
     pub cleanup: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub station_volume_percent: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub playback_volume_percent: Option<u8>,
 }
 
 fn scale_pcm16(wav: &[u8], percent: u8) -> Result<Vec<u8>, Error> {
@@ -541,12 +548,14 @@ impl Luna {
         {
             return Err(Error::Input);
         }
+        let mut applied_volume = None;
         if device.model == "yandexplum" || device.model == "yandexstation_max" {
             let volume = self.volume().await?;
             if volume == 0 {
                 return Err(Error::Capability);
             }
             if device.model == "yandexplum" {
+                applied_volume = Some(volume);
                 wav = tokio::task::spawn_blocking(move || scale_pcm16(&wav, volume))
                     .await
                     .map_err(|_| Error::Response)??;
@@ -584,7 +593,10 @@ impl Luna {
             data.extend_from_slice(&chunk);
         }
         let job: AudioJob = serde_json::from_slice(&data).map_err(|_| Error::Response)?;
-        job.validate()
+        let mut job = job.validate()?;
+        job.station_volume_percent = applied_volume;
+        job.playback_volume_percent = applied_volume;
+        Ok(job)
     }
 
     pub async fn audio_jobs(&self) -> Result<Vec<AudioJob>, Error> {
@@ -767,6 +779,17 @@ impl Luna {
             Duration::from_secs(35),
         )
         .await
+    }
+
+    pub async fn audio_test(&self) -> Result<serde_json::Value, Error> {
+        let device = self.device().await?;
+        if !device.features.contains("audio.play.aplay")
+            && !device.features.contains("audio.play.mediad")
+        {
+            return Err(Error::Capability);
+        }
+        self.post_timeout("audio/test", None, Duration::from_secs(20))
+            .await
     }
 
     pub async fn invoke_plugin(&self, plugin: &str) -> Result<serde_json::Value, Error> {

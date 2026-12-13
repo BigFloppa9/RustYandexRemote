@@ -19,7 +19,7 @@ pub enum AudioError {
     Failed,
 }
 
-async fn process(
+pub async fn process(
     executable: &str,
     args: &[&str],
     data: Vec<u8>,

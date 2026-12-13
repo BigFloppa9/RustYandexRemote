@@ -2,6 +2,19 @@
 use crate::Error;
 use std::collections::{BTreeMap, HashSet};
 
+/// Named screen presets; any other text is shown as typed.
+pub fn preset(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "1337" => "1337",
+        "2026" => "2026",
+        "cool" => "COOL",
+        "help" => "HELP",
+        "cat" => " CAt",
+        "uwu" => "U U ",
+        _ => return None,
+    })
+}
+
 fn glyph(c: char) -> Option<&'static str> {
     Some(match c {
         '0' => "ABCDEF",
