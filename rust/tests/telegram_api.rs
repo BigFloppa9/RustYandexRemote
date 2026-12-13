@@ -77,3 +77,73 @@ async fn does_not_follow_redirect_or_expose_token_in_error() {
     assert!(!format!("{error:?} {error}").contains(TOKEN));
     task.await.unwrap();
 }
+
+#[tokio::test]
+async fn refuses_file_path_traversal_from_telegram_response() {
+    let (url, task) = server(&ok(r#"{"ok":true,"result":{"file_path":"../private"}}"#)).await;
+    let client = TelegramClient::new(TOKEN.into(), None, &url).unwrap();
+    assert!(matches!(
+        client.download_file("file_id").await,
+        Err(TelegramError::Response)
+    ));
+    let request = task.await.unwrap();
+    assert!(request.contains("/getFile "));
+}
+
+#[tokio::test]
+async fn refuses_unsafe_document_filename_without_network() {
+    let client = TelegramClient::new(TOKEN.into(), None, "http://127.0.0.1:1/").unwrap();
+    assert!(matches!(
+        client.send_document(1, vec![1], "../private", "").await,
+        Err(TelegramError::Config)
+    ));
+}
+
+#[tokio::test]
+async fn downloads_file_only_from_validated_telegram_path() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/", listener.local_addr().unwrap());
+    let task = tokio::spawn(async move {
+        let mut requests = Vec::new();
+        for body in [
+            r#"{"ok":true,"result":{"file_path":"voice/file_1.ogg","file_size":4}}"#,
+            "data",
+        ] {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut input = Vec::new();
+            let mut chunk = [0; 4096];
+            loop {
+                let n = socket.read(&mut chunk).await.unwrap();
+                if n == 0 {
+                    break;
+                }
+                input.extend_from_slice(&chunk[..n]);
+                if let Some(end) = input.windows(4).position(|w| w == b"\r\n\r\n") {
+                    let header = String::from_utf8_lossy(&input[..end]);
+                    let length = header
+                        .lines()
+                        .find_map(|line| {
+                            let (key, value) = line.split_once(':')?;
+                            if key.eq_ignore_ascii_case("content-length") {
+                                value.trim().parse::<usize>().ok()
+                            } else {
+                                None
+                            }
+                        })
+                        .unwrap_or(0);
+                    if input.len() >= end + 4 + length {
+                        break;
+                    }
+                }
+            }
+            requests.push(String::from_utf8_lossy(&input).to_string());
+            socket.write_all(ok(body).as_bytes()).await.unwrap();
+        }
+        requests
+    });
+    let client = TelegramClient::new(TOKEN.into(), None, &url).unwrap();
+    assert_eq!(client.download_file("file_id").await.unwrap(), b"data");
+    let requests = task.await.unwrap();
+    assert!(requests[1].starts_with("GET /file/bot"));
+    assert!(requests[1].contains("/voice/file_1.ogg "));
+}
