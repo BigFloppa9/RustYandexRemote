@@ -2,6 +2,7 @@
 pub mod config;
 pub mod display;
 pub mod store;
+pub mod telegram_api;
 use futures_util::StreamExt;
 use serde::Deserialize;
 use std::{collections::HashSet, net::IpAddr, time::Duration};
