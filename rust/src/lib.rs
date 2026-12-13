@@ -1,5 +1,6 @@
 //! Experimental LUNA HTTP adapter. This is not yet a Telegram bot.
 pub mod config;
+pub mod display;
 pub mod store;
 use futures_util::StreamExt;
 use serde::Deserialize;
@@ -424,6 +425,45 @@ impl Luna {
                 .await
             }
             None => self.post("clock/off", None).await,
+        }
+    }
+
+    pub async fn screen(&self, text: &str, brightness: u8) -> Result<serde_json::Value, Error> {
+        let clock = self.clock().await?;
+        if clock.text_available {
+            if text.is_empty() || text.chars().count() > 64 {
+                return Err(Error::Input);
+            }
+            self.post(
+                "clock/text",
+                Some(serde_json::json!({"text": text, "brightness": brightness})),
+            )
+            .await
+        } else {
+            let frame = display::segment_frame(text, brightness, &clock.segments)?;
+            self.post("clock", Some(serde_json::json!({"segments": frame})))
+                .await
+        }
+    }
+
+    pub async fn sensors(&self) -> Result<Vec<serde_json::Value>, Error> {
+        self.device().await?;
+        serde_json::from_slice(&self.get("sensors").await?).map_err(|_| Error::Response)
+    }
+
+    pub async fn plugins(&self) -> Result<Vec<serde_json::Value>, Error> {
+        self.device().await?;
+        serde_json::from_slice(&self.get("plugins").await?).map_err(|_| Error::Response)
+    }
+
+    pub async fn media(&self, action: Option<&str>) -> Result<serde_json::Value, Error> {
+        self.device().await?;
+        match action {
+            None => serde_json::from_slice(&self.get("media").await?).map_err(|_| Error::Response),
+            Some(action) if matches!(action, "pause" | "resume" | "next" | "previous") => Ok(
+                serde_json::json!({"status":"accepted","operation":self.post("media/command", Some(serde_json::json!({"action":action}))).await?}),
+            ),
+            _ => Err(Error::Input),
         }
     }
 
