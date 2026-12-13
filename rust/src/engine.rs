@@ -1,9 +1,10 @@
 //! Experimental pure command slice. No polling, network delivery, or production switch.
 use crate::{
     store::{Role, Store, StoreError},
+    ui_intent::{Intent, Intents},
     Error, Luna,
 };
-use std::{collections::HashMap, sync::Arc};
+use std::{collections::HashMap, sync::Arc, time::Instant};
 use tokio::sync::Mutex;
 
 #[derive(Debug)]
@@ -36,6 +37,7 @@ pub struct Engine {
     stations: HashMap<String, Arc<Station>>,
     default_station: String,
     started_at: i64,
+    intents: Mutex<Intents>,
 }
 
 pub struct Message<'a> {
@@ -46,6 +48,26 @@ pub struct Message<'a> {
     pub request_id: &'a str,
     pub text: &'a str,
     pub now: f64,
+}
+
+pub struct Callback<'a> {
+    pub user: i64,
+    pub chat: i64,
+    pub chat_type: &'a str,
+    pub data: &'a str,
+    pub request_id: &'a str,
+    pub now: Instant,
+    pub wall_now: f64,
+}
+
+pub struct Button {
+    pub text: String,
+    pub callback: String,
+}
+
+pub struct View {
+    pub text: String,
+    pub buttons: Vec<Vec<Button>>,
 }
 
 impl Engine {
@@ -63,7 +85,111 @@ impl Engine {
             stations,
             default_station,
             started_at,
+            intents: Mutex::new(Intents::default()),
         })
+    }
+
+    pub async fn menu(
+        &self,
+        user: i64,
+        chat: i64,
+        chat_type: &str,
+        now: Instant,
+    ) -> Result<View, EngineError> {
+        if chat_type != "private" || user != chat {
+            return Err(EngineError::Forbidden);
+        }
+        let (role, station_id, label) = {
+            let store = self.store.lock().await;
+            let role = store
+                .role(user)
+                .map_err(map_store)?
+                .ok_or(EngineError::Forbidden)?;
+            let station_id = store
+                .selected(user, &self.default_station)
+                .map_err(map_store)?;
+            let label = self
+                .stations
+                .get(&station_id)
+                .ok_or(EngineError::Invalid)?
+                .label
+                .clone();
+            (role, station_id, label)
+        };
+        let mut intents = self.intents.lock().await;
+        let mut make = |text: &str, action: &str, args: Vec<String>, once: bool| Button {
+            text: text.into(),
+            callback: intents.button(
+                Intent {
+                    user,
+                    station: station_id.clone(),
+                    mode: "do".into(),
+                    action: action.into(),
+                    args,
+                    once,
+                },
+                now,
+            ),
+        };
+        let mut buttons = vec![vec![
+            make("🔄 Статус", "status", vec![], false),
+            make("🔉 Громкость", "volume", vec![], false),
+        ]];
+        if role >= Role::Operator {
+            buttons.push(
+                [0, 25, 50, 75]
+                    .into_iter()
+                    .map(|n| make(&format!("{n}%"), "volume", vec![n.to_string()], true))
+                    .collect(),
+            );
+        }
+        Ok(View {
+            text: format!("🏠 <b>Управление станцией</b>\n📍 {}", escape_html(&label)),
+            buttons,
+        })
+    }
+
+    pub async fn callback(&self, event: Callback<'_>) -> Result<String, EngineError> {
+        let Callback {
+            user,
+            chat,
+            chat_type,
+            data,
+            request_id,
+            now,
+            wall_now,
+        } = event;
+        if chat_type != "private" || user != chat {
+            return Err(EngineError::Forbidden);
+        }
+        let station = {
+            let store = self.store.lock().await;
+            store.require(user, Role::Viewer).map_err(map_store)?;
+            store
+                .selected(user, &self.default_station)
+                .map_err(map_store)?
+        };
+        let intent = self
+            .intents
+            .lock()
+            .await
+            .resolve(data, user, &station, now)
+            .map_err(|_| EngineError::Invalid)?;
+        let mut text = format!("/{}", intent.action);
+        for arg in intent.args {
+            text.push(' ');
+            text.push_str(&arg);
+        }
+        self.handle(Message {
+            user,
+            chat,
+            chat_type,
+            date: self.started_at,
+            request_id,
+            text: &text,
+            now: wall_now,
+        })
+        .await
     }
 
     pub async fn handle(&self, message: Message<'_>) -> Result<String, EngineError> {

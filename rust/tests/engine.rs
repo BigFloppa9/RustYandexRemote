@@ -1,8 +1,9 @@
 use stationbot_luna::{
-    engine::{Engine, EngineError, Message, Station},
+    engine::{Callback, Engine, EngineError, Message, Station},
     store::Store,
     Luna,
 };
+use std::time::Instant;
 use std::{collections::HashMap, sync::Arc};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
@@ -77,6 +78,24 @@ async fn viewer_cannot_change_volume_or_led() {
     assert!(matches!(
         engine.handle(message(2, "/clock 12:00", "c")).await,
         Err(EngineError::Forbidden)
+    ));
+    let owner = engine.menu(1, 1, "private", Instant::now()).await.unwrap();
+    let viewer = engine.menu(2, 2, "private", Instant::now()).await.unwrap();
+    assert_eq!(owner.buttons.len(), 2);
+    assert_eq!(viewer.buttons.len(), 1);
+    assert!(matches!(
+        engine
+            .callback(Callback {
+                user: 2,
+                chat: 2,
+                chat_type: "private",
+                data: &owner.buttons[1][0].callback,
+                request_id: "d",
+                now: Instant::now(),
+                wall_now: 200.0
+            })
+            .await,
+        Err(EngineError::Invalid)
     ));
 }
 
