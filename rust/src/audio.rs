@@ -174,6 +174,52 @@ pub async fn tts(text: &str) -> Result<Vec<u8>, AudioError> {
     convert(output).await
 }
 
+/// Generate the legacy effects at the same sample rate and envelope as Python.
+/// Run on a blocking worker when called from an asynchronous handler.
+pub fn effect(name: &str, seconds: u32) -> Result<Vec<u8>, AudioError> {
+    let notes: &[f64] = match name {
+        "yandex" => &[660.0, 880.0],
+        "windows" => &[523.0, 659.0, 784.0],
+        "cyberpunk" => &[220.0, 440.0, 330.0],
+        "portal" => &[880.0, 660.0, 440.0],
+        "mario" => &[659.0, 659.0, 523.0, 659.0, 784.0],
+        "ringtone" => &[440.0, 660.0],
+        "siren" | "ban" | "alarm" => &[880.0, 440.0],
+        _ => return Err(AudioError::Invalid),
+    };
+    if !(1..=30).contains(&seconds) {
+        return Err(AudioError::Invalid);
+    }
+    let mut buffer = std::io::Cursor::new(Vec::new());
+    let spec = hound::WavSpec {
+        channels: 1,
+        sample_rate: 48000,
+        bits_per_sample: 16,
+        sample_format: hound::SampleFormat::Int,
+    };
+    {
+        let mut writer =
+            hound::WavWriter::new(&mut buffer, spec).map_err(|_| AudioError::Failed)?;
+        for i in 0..seconds * 48000 {
+            let t = f64::from(i) / 48000.0;
+            let frequency = if name == "siren" {
+                700.0 + 400.0 * (t * 8.0).sin()
+            } else {
+                notes[((t * 5.0) as usize) % notes.len()]
+            };
+            let within = t % 0.2;
+            let envelope = (within * 30.0).min(1.0) * ((0.2 - within) * 30.0).min(1.0);
+            let sample =
+                (4500.0 * envelope * (2.0 * std::f64::consts::PI * frequency * t).sin()) as i16;
+            writer
+                .write_sample(sample)
+                .map_err(|_| AudioError::Failed)?;
+        }
+        writer.finalize().map_err(|_| AudioError::Failed)?;
+    }
+    Ok(buffer.into_inner())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -233,5 +279,28 @@ mod tests {
         assert_eq!(reader.spec().sample_rate, 48000);
         assert_eq!(reader.samples::<i16>().count(), 4800);
         assert!(convert(b"not audio".to_vec()).await.is_err());
+    }
+
+    #[test]
+    fn effects_are_bounded_pcm_with_expected_duration() {
+        for name in [
+            "yandex",
+            "windows",
+            "cyberpunk",
+            "portal",
+            "mario",
+            "ringtone",
+            "siren",
+            "ban",
+            "alarm",
+        ] {
+            let wav = effect(name, 1).unwrap();
+            let mut reader = hound::WavReader::new(std::io::Cursor::new(wav)).unwrap();
+            assert_eq!(reader.spec().sample_rate, 48000);
+            assert_eq!(reader.samples::<i16>().count(), 48000);
+        }
+        assert!(effect("unknown", 1).is_err());
+        assert!(effect("siren", 0).is_err());
+        assert!(effect("siren", 31).is_err());
     }
 }
