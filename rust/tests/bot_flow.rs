@@ -1,4 +1,6 @@
 mod common;
+#[path = "bot_flow/features.rs"]
+mod features;
 use common::{run, serve, wait_for, wav, Mock, Reply, Req};
 use serde_json::{json, Value};
 use stationbot_luna::{
@@ -37,10 +39,18 @@ async fn luna() -> Mock {
         ("GET", "/api/microphone/devices") => Reply::json(r#"[{"id":"mic0"}]"#),
         ("POST", "/api/microphone/record") => Reply::bytes(wav(5)),
         ("POST", p) if p.starts_with("/api/led/") => Reply::json("{}"),
+        ("POST", "/api/audio/jobs") => Reply::json(JOB_QUEUED),
+        ("GET", "/api/audio/jobs") => Reply::json("[]"),
+        ("GET", p) if p.starts_with("/api/audio/jobs/") => Reply::json(JOB_DONE),
         _ => Reply::status(404),
     })
     .await
 }
+
+const JOB_QUEUED: &str =
+    r#"{"id":"11111111-2222-3333-4444-555555555555","state":"queued","cleanup":"pending"}"#;
+const JOB_DONE: &str =
+    r#"{"id":"11111111-2222-3333-4444-555555555555","state":"succeeded","cleanup":"complete"}"#;
 
 struct Fixture {
     telegram: Mock,
@@ -74,6 +84,10 @@ fn callback(update: u64, from: i64, id: &str, data: &str) -> Value {
 
 impl Fixture {
     async fn start() -> Self {
+        Self::start_with(Vec::new()).await
+    }
+
+    async fn start_with(download: Vec<u8>) -> Self {
         let luna = luna().await;
         let queue: Arc<Mutex<VecDeque<Value>>> = Arc::default();
         let feed = queue.clone();
@@ -82,6 +96,16 @@ impl Fixture {
                 let batch: Vec<Value> = feed.lock().unwrap().drain(..).collect();
                 let delay = if batch.is_empty() { 40 } else { 0 };
                 return Reply::json(&json!({"ok": true, "result": batch}).to_string()).after(delay);
+            }
+            if r.path.ends_with("/getFile") {
+                return Reply::json(
+                    &json!({"ok": true, "result": {"file_id": "f", "file_path": "docs/upload.bin",
+                        "file_size": download.len()}})
+                    .to_string(),
+                );
+            }
+            if r.path.contains("/file/bot") {
+                return Reply::bytes(download.clone());
             }
             Reply::json(r#"{"ok":true,"result":{"message_id":9}}"#)
         })
