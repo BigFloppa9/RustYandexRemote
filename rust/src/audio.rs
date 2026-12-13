@@ -36,31 +36,34 @@ async fn process(
         .map_err(|_| AudioError::Unavailable)?;
     let mut stdin = child.stdin.take().ok_or(AudioError::Failed)?;
     let mut stdout = child.stdout.take().ok_or(AudioError::Failed)?;
-    let mut feed = tokio::spawn(async move {
-        let result = stdin.write_all(&data).await;
-        drop(stdin);
-        result
-    });
     let result = tokio::time::timeout(timeout, async {
-        let mut output = Vec::new();
-        let mut chunk = [0u8; 65536];
-        loop {
-            let count = stdout
-                .read(&mut chunk)
+        let feed = async {
+            stdin
+                .write_all(&data)
                 .await
                 .map_err(|_| AudioError::Failed)?;
-            if count == 0 {
-                break;
+            drop(stdin);
+            Ok::<(), AudioError>(())
+        };
+        let receive = async {
+            let mut output = Vec::new();
+            let mut chunk = [0u8; 65536];
+            loop {
+                let count = stdout
+                    .read(&mut chunk)
+                    .await
+                    .map_err(|_| AudioError::Failed)?;
+                if count == 0 {
+                    break;
+                }
+                if count > limit.saturating_sub(output.len()) {
+                    return Err(AudioError::Invalid);
+                }
+                output.extend_from_slice(&chunk[..count]);
             }
-            if count > limit.saturating_sub(output.len()) {
-                return Err(AudioError::Invalid);
-            }
-            output.extend_from_slice(&chunk[..count]);
-        }
-        (&mut feed)
-            .await
-            .map_err(|_| AudioError::Failed)?
-            .map_err(|_| AudioError::Failed)?;
+            Ok::<Vec<u8>, AudioError>(output)
+        };
+        let (_, output) = tokio::try_join!(feed, receive)?;
         let status = child.wait().await.map_err(|_| AudioError::Failed)?;
         if !status.success() {
             return Err(AudioError::Failed);
@@ -68,10 +71,6 @@ async fn process(
         Ok(output)
     })
     .await;
-    if !feed.is_finished() {
-        feed.abort();
-        let _ = feed.await;
-    }
     if child.try_wait().ok().flatten().is_none() {
         let _ = child.kill().await;
         let _ = child.wait().await;
