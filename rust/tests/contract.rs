@@ -136,17 +136,17 @@ async fn clock_mutation_checks_live_availability_and_valid_time() {
 }
 
 #[tokio::test]
-async fn plum_audio_fails_closed_before_playback() {
-    let (url, task) = server(vec![ok(
-        r#"{"model":"yandexplum","architecture":"aarch64","features":["audio.jobs.v1"]}"#,
-    )])
-    .await;
+async fn plum_audio_fails_closed_at_zero_volume() {
+    let device = ok(
+        r#"{"model":"yandexplum","architecture":"aarch64","features":["audio.jobs.v1","audio.volume.alsa"]}"#,
+    );
+    let (url, task) = server(vec![device.clone(), device, ok(r#"{"percent":0}"#)]).await;
     let client = Luna::new(&url, "yandexplum", None).unwrap();
     assert!(matches!(
         client.play(vec![0; 44], "key").await,
         Err(Error::Capability)
     ));
-    assert_eq!(task.await.unwrap().len(), 1);
+    assert_eq!(task.await.unwrap().len(), 3);
 }
 
 #[tokio::test]

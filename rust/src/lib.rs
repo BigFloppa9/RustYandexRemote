@@ -72,6 +72,35 @@ pub struct AudioJob {
     pub cleanup: String,
 }
 
+fn scale_pcm16(wav: &[u8], percent: u8) -> Result<Vec<u8>, Error> {
+    let mut reader = hound::WavReader::new(std::io::Cursor::new(wav)).map_err(|_| Error::Input)?;
+    let spec = reader.spec();
+    if spec.bits_per_sample != 16
+        || spec.sample_format != hound::SampleFormat::Int
+        || !matches!(spec.channels, 1 | 2)
+        || spec.sample_rate == 0
+    {
+        return Err(Error::Input);
+    }
+    let mut output = std::io::Cursor::new(Vec::new());
+    {
+        let mut writer = hound::WavWriter::new(&mut output, spec).map_err(|_| Error::Input)?;
+        for sample in reader.samples::<i16>() {
+            let sample = sample.map_err(|_| Error::Input)?;
+            let scaled = (i32::from(sample) * i32::from(percent)) / 100;
+            writer
+                .write_sample(scaled as i16)
+                .map_err(|_| Error::Input)?;
+        }
+        writer.finalize().map_err(|_| Error::Input)?;
+    }
+    let result = output.into_inner();
+    if result.len() > 64 * 1024 * 1024 {
+        return Err(Error::Input);
+    }
+    Ok(result)
+}
+
 fn validate_recording(data: &[u8], seconds: u8) -> Result<(), Error> {
     if data.len() < 12 || &data[..4] != b"RIFF" || &data[8..12] != b"WAVE" {
         return Err(Error::Response);
@@ -396,14 +425,9 @@ impl Luna {
         }
     }
 
-    pub async fn play(&self, wav: Vec<u8>, idempotency_key: &str) -> Result<AudioJob, Error> {
+    pub async fn play(&self, mut wav: Vec<u8>, idempotency_key: &str) -> Result<AudioJob, Error> {
         let device = self.device().await?;
         if !device.features.contains("audio.jobs.v1") {
-            return Err(Error::Capability);
-        }
-        // Plum uses a separate software-volume mitigation in the Python bot. Until that
-        // mitigation is ported and verified, refuse playback rather than bypass it.
-        if device.model == "yandexplum" {
             return Err(Error::Capability);
         }
         if !(44..=64 * 1024 * 1024).contains(&wav.len())
@@ -412,6 +436,15 @@ impl Luna {
             || !idempotency_key.bytes().all(|b| b.is_ascii_graphic())
         {
             return Err(Error::Input);
+        }
+        if device.model == "yandexplum" {
+            let volume = self.volume().await?;
+            if volume == 0 {
+                return Err(Error::Capability);
+            }
+            wav = tokio::task::spawn_blocking(move || scale_pcm16(&wav, volume))
+                .await
+                .map_err(|_| Error::Response)??;
         }
         let url = self.base.join("audio/jobs").map_err(|_| Error::Config)?;
         let mut request = self
@@ -528,5 +561,38 @@ impl Luna {
         }
         validate_recording(&data, seconds)?;
         Ok(data)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pcm_volume_scales_positive_and_negative_samples_toward_zero() {
+        let spec = hound::WavSpec {
+            channels: 1,
+            sample_rate: 48000,
+            bits_per_sample: 16,
+            sample_format: hound::SampleFormat::Int,
+        };
+        let mut output = std::io::Cursor::new(Vec::new());
+        {
+            let mut writer = hound::WavWriter::new(&mut output, spec).unwrap();
+            for sample in [-32767i16, -101, 101, 32767] {
+                writer.write_sample(sample).unwrap();
+            }
+            writer.finalize().unwrap();
+        }
+        let scaled = scale_pcm16(output.get_ref(), 30).unwrap();
+        let mut reader = hound::WavReader::new(std::io::Cursor::new(scaled)).unwrap();
+        assert_eq!(
+            reader
+                .samples::<i16>()
+                .map(Result::unwrap)
+                .collect::<Vec<_>>(),
+            vec![-9830, -30, 30, 9830]
+        );
+        assert!(scale_pcm16(b"not wav", 30).is_err());
     }
 }

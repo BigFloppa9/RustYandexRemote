@@ -3,8 +3,8 @@
 This crate is an incomplete migration slice. It is not a Telegram bot, installer,
 or production replacement. It provides bounded JSON responses, model and
 capability checks, volume reads/writes, ring/logo LED operations, clocks, and
-an initial audio job client and bounded PCM recording. Plum playback is deliberately unavailable until
-the existing software volume mitigation is ported. The
+an initial audio job client and bounded PCM recording. Plum playback applies
+software volume scaling and blocks at zero; only mock tests have checked it. The
 current tests use a local mock server; no station actions were performed.
 
 On 2026-12-13 the standalone `luna-readonly-check` was run in CT126
@@ -16,7 +16,7 @@ the Rust adapter as a production replacement.
 Run `cargo test --locked` and `cargo clippy --locked --all-targets -- -D warnings`.
 The development environment used rustc/cargo 1.99.1 on WSL x86_64.
 
-Remaining before deployment: Plum playback, complete audio integration, recording parity,
+Remaining before deployment: hardware validation of Plum playback, complete audio integration, recording parity,
 owner APIs, state and migration, roles, Telegram interface, installers, fault
 tests, real-station acceptance, and rollback qualification. Refer to
 `../docs/RUST_MIGRATION_ASSESSMENT.md`.
