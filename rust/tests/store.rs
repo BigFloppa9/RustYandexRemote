@@ -117,3 +117,34 @@ fn timers_are_dispatched_once_and_recovered_as_unknown_after_restart() {
         .unwrap();
     assert_eq!(status, "unknown");
 }
+
+#[test]
+fn opens_python_generated_fixture_and_preserves_identity_and_selection() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("copy.sqlite");
+    std::fs::write(&path, include_bytes!("fixtures/python_v1.sqlite")).unwrap();
+    let store = Store::open(&path, 123456).unwrap();
+    assert_eq!(store.role(200001).unwrap(), Some(Role::Operator));
+    assert_eq!(store.selected(200001, "default").unwrap(), "living_room");
+    assert!(!store
+        .begin_action("synthetic:1", 200001, "living_room", "volume", 42.0)
+        .unwrap());
+    drop(store);
+    let db = Connection::open(&path).unwrap();
+    let status: String = db
+        .query_row(
+            "SELECT status FROM actions WHERE request_id='synthetic:1'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    let timers: u32 = db
+        .query_row(
+            "SELECT count(*) FROM timers WHERE status='pending'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(status, "unknown");
+    assert_eq!(timers, 1);
+}
