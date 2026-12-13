@@ -150,6 +150,20 @@ async fn plum_audio_fails_closed_at_zero_volume() {
 }
 
 #[tokio::test]
+async fn max_android_volume_and_zero_playback_gate() {
+    let device = ok(
+        r#"{"model":"yandexstation_max","architecture":"aarch64","features":["audio.jobs.v1","audio.volume.android"]}"#,
+    );
+    let (url, task) = server(vec![device.clone(), device, ok(r#"{"percent":0}"#)]).await;
+    let client = Luna::new(&url, "yandexstation_max", None).unwrap();
+    assert!(matches!(
+        client.play(vec![0; 44], "key").await,
+        Err(Error::Capability)
+    ));
+    assert_eq!(task.await.unwrap().len(), 3);
+}
+
+#[tokio::test]
 async fn accepted_audio_requires_valid_job_and_cleanup() {
     let device = ok(r#"{"model":"station","architecture":"aarch64","features":["audio.jobs.v1"]}"#);
     let job =

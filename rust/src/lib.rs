@@ -282,7 +282,9 @@ impl Luna {
 
     pub async fn volume(&self) -> Result<u8, Error> {
         let device = self.device().await?;
-        if !device.features.contains("audio.volume.alsa") {
+        if !device.features.contains("audio.volume.alsa")
+            && !device.features.contains("audio.volume.android")
+        {
             return Err(Error::Capability);
         }
         #[derive(Deserialize)]
@@ -341,7 +343,10 @@ impl Luna {
         if percent > 100 {
             return Err(Error::Input);
         }
-        if !self.device().await?.features.contains("audio.volume.alsa") {
+        let device = self.device().await?;
+        if !device.features.contains("audio.volume.alsa")
+            && !device.features.contains("audio.volume.android")
+        {
             return Err(Error::Capability);
         }
         let value = self
@@ -479,14 +484,16 @@ impl Luna {
         {
             return Err(Error::Input);
         }
-        if device.model == "yandexplum" {
+        if device.model == "yandexplum" || device.model == "yandexstation_max" {
             let volume = self.volume().await?;
             if volume == 0 {
                 return Err(Error::Capability);
             }
-            wav = tokio::task::spawn_blocking(move || scale_pcm16(&wav, volume))
-                .await
-                .map_err(|_| Error::Response)??;
+            if device.model == "yandexplum" {
+                wav = tokio::task::spawn_blocking(move || scale_pcm16(&wav, volume))
+                    .await
+                    .map_err(|_| Error::Response)??;
+            }
         }
         let url = self.base.join("audio/jobs").map_err(|_| Error::Config)?;
         let mut request = self
