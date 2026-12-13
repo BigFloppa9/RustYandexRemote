@@ -67,6 +67,19 @@ def recover(station, adb_path):
     adb.restore_qualified(station["port"], station["model"], owner_tools)
 
 
+def bot_command(plan: dict, root: Path) -> list[str]:
+    """Python runtime by default; an explicit, existing Rust binary in the plan opts in."""
+    binary = plan.get("runtime_binary")
+    if binary:
+        path = Path(binary)
+        if not path.is_absolute():
+            path = root / path
+        if path.is_file() and os.access(path, os.X_OK):
+            return [str(path), "--config", str(root / "config.toml"), "run"]
+        logger.warning("rust_runtime_unavailable; falling back to python")
+    return [sys.executable, "-m", "stationbot", "--config", str(root / "config.toml"), "run"]
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, required=True)
@@ -106,7 +119,7 @@ def main():
                 except (OSError, ValueError, ProvisionError) as error:
                     logger.warning("station_unavailable id=%s error=%s", station["id"], type(error).__name__)
             if child is None:
-                child = subprocess.Popen([sys.executable, "-m", "stationbot", "--config", str(root / "config.toml"), "run"])
+                child = subprocess.Popen(bot_command(plan, root))
             elif child.poll() is not None:
                 failures += 1
                 if failures >= 3:
