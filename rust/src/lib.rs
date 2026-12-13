@@ -2,6 +2,7 @@
 pub mod config;
 pub mod display;
 pub mod engine;
+pub mod instance;
 pub mod store;
 pub mod telegram_api;
 pub mod ui_intent;
