@@ -3,6 +3,7 @@ pub mod config;
 pub mod display;
 pub mod engine;
 pub mod instance;
+pub mod poll_slice;
 pub mod store;
 pub mod telegram_api;
 pub mod telegram_update;

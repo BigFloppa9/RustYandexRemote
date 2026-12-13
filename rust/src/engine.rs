@@ -71,6 +71,9 @@ pub struct View {
 }
 
 impl Engine {
+    pub fn started_at(&self) -> i64 {
+        self.started_at
+    }
     pub fn new(
         store: Store,
         stations: HashMap<String, Arc<Station>>,

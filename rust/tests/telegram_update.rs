@@ -19,19 +19,19 @@ async fn private_menu_is_rendered_and_stale_or_other_users_are_ignored() {
     );
     let engine = Engine::new(store, stations, "mini".into(), 100).unwrap();
     let event = json!({"message":{"message_id":1,"date":200,"from":{"id":1},"chat":{"id":1,"type":"private"},"text":"/menu"}});
-    let reply = dispatch(&engine, &event, Instant::now(), 200.0, 100)
+    let reply = dispatch(&engine, &event, Instant::now(), 200.0)
         .await
         .unwrap();
     assert!(reply.text.contains("&lt;Mini&gt;"));
     assert!(reply.keyboard.unwrap()["inline_keyboard"].is_array());
     let mut stale = event.clone();
     stale["message"]["date"] = json!(99);
-    assert!(dispatch(&engine, &stale, Instant::now(), 200.0, 100)
+    assert!(dispatch(&engine, &stale, Instant::now(), 200.0)
         .await
         .is_none());
     let mut other = event;
     other["message"]["from"]["id"] = json!(2);
-    assert!(dispatch(&engine, &other, Instant::now(), 200.0, 100)
+    assert!(dispatch(&engine, &other, Instant::now(), 200.0)
         .await
         .is_none());
 }

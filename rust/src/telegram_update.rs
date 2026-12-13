@@ -42,8 +42,8 @@ pub async fn dispatch(
     update: &Value,
     now: Instant,
     wall_now: f64,
-    started_at: i64,
 ) -> Option<Reply> {
+    let started_at = engine.started_at();
     if let Some(message) = update.get("message") {
         let user = message.pointer("/from/id")?.as_i64()?;
         let chat_id = message.pointer("/chat/id")?.as_i64()?;
