@@ -196,9 +196,9 @@ impl Bot {
                         });
                     }
                 }
-                Err(_) => {
+                Err(error) => {
                     failures = failures.saturating_add(1);
-                    logging::warn("telegram_poll_failed");
+                    logging::warn(&format!("telegram_poll_failed kind={}", error.kind()));
                     let pause = Duration::from_secs(u64::from(failures.min(10)));
                     tokio::select! {
                         () = shutdown.cancelled() => break Ok(()),

@@ -101,12 +101,31 @@ pub enum TelegramError {
     Config,
     #[error("Telegram request failed; result may be unknown")]
     Transport,
+    #[error("Telegram request timed out; result may be unknown")]
+    Timeout,
+    #[error("could not connect to Telegram or its proxy")]
+    Connect,
     #[error("Telegram rejected the request")]
     Api,
     #[error("message content is unchanged")]
     NotModified,
     #[error("invalid Telegram response")]
     Response,
+}
+
+impl TelegramError {
+    /// Static, secret-free label for logs.
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Self::Config => "config",
+            Self::Transport => "transport",
+            Self::Timeout => "timeout",
+            Self::Connect => "connect",
+            Self::Api => "api",
+            Self::NotModified => "not_modified",
+            Self::Response => "response",
+        }
+    }
 }
 
 pub struct TelegramClient {
@@ -179,13 +198,15 @@ impl TelegramClient {
             .join(&format!("/bot{}/{method}", self.token))
             .map_err(|_| TelegramError::Config)?;
         // Do not retain or log reqwest errors: they include the token-bearing URL.
-        let response = self
-            .http
-            .post(url)
-            .json(&body)
-            .send()
-            .await
-            .map_err(|_| TelegramError::Transport)?;
+        let response = self.http.post(url).json(&body).send().await.map_err(|e| {
+            if e.is_timeout() {
+                TelegramError::Timeout
+            } else if e.is_connect() {
+                TelegramError::Connect
+            } else {
+                TelegramError::Transport
+            }
+        })?;
         api_result(response).await
     }
 
