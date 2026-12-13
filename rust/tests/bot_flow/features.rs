@@ -149,3 +149,45 @@ fn led_effect_drives_the_ring_and_off_releases_it() {
         f.stop().await;
     });
 }
+
+/// Read-only smoke against real hardware. Needs STATIONBOT_LIVE_URL and STATIONBOT_LIVE_MODEL;
+/// run with `cargo test --test bot_flow live -- --ignored`.
+#[test]
+#[ignore]
+fn live_station_read_only_smoke() {
+    run(async {
+        let url = std::env::var("STATIONBOT_LIVE_URL").expect("STATIONBOT_LIVE_URL");
+        let model = std::env::var("STATIONBOT_LIVE_MODEL").expect("STATIONBOT_LIVE_MODEL");
+        let f = Fixture::launch(Vec::new(), Some((url, model))).await;
+        let mut update = 0;
+        for (n, (command, needle)) in [
+            ("/start", "Управление станцией"),
+            ("/status", "Статус"),
+            ("/volume", "Громкость"),
+            ("/health", "Диагностика"),
+            ("/plugins", "Пакет"),
+            ("/led_effect off", "Подсветка"),
+        ]
+        .into_iter()
+        .chain(std::env::var_os("STATIONBOT_LIVE_RECORD").map(|_| ("/record 1", "recording")))
+        .enumerate()
+        {
+            update += 1;
+            f.push(message(update, 1, 200 + n as u64, command));
+            let seen = wait_for(|| {
+                f.sent().iter().any(|m| m.contains(needle))
+                    || f.telegram
+                        .requests()
+                        .iter()
+                        .any(|r| r.text().contains(needle))
+            })
+            .await;
+            println!("{command}: {}", if seen { "ok" } else { "MISSING" });
+            assert!(seen, "{command}: {:?}", f.sent());
+            tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+        }
+        let all = f.sent().join("\n");
+        assert!(!all.contains("Не удалось выполнить действие"), "{all}");
+        f.stop().await;
+    });
+}

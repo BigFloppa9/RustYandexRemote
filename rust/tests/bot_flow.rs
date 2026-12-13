@@ -88,6 +88,11 @@ impl Fixture {
     }
 
     async fn start_with(download: Vec<u8>) -> Self {
+        Self::launch(download, None).await
+    }
+
+    /// Same bot, but pointed at a real LUNA endpoint: (base url ending in /api, expected model).
+    async fn launch(download: Vec<u8>, live: Option<(String, String)>) -> Self {
         let luna = luna().await;
         let queue: Arc<Mutex<VecDeque<Value>>> = Arc::default();
         let feed = queue.clone();
@@ -115,8 +120,10 @@ impl Fixture {
         std::fs::write(
             &config,
             format!(
-                "[bot]\nowner_id = 1\nrate_seconds = 0.1\ntimezone = \"Europe/Moscow\"\n\n[[stations]]\nid = \"test\"\nlabel = \"Тест\"\nurl = \"http://{}/api\"\nexpected_model = \"{MODEL}\"\n",
-                luna.address
+                "[bot]\nowner_id = 1\nrate_seconds = 0.1\ntimezone = \"Europe/Moscow\"\n\n[[stations]]\nid = \"test\"\nlabel = \"Тест\"\nurl = \"{}\"\nexpected_model = \"{}\"\nallow_owner_tools = true\n",
+                live.as_ref()
+                    .map_or_else(|| format!("http://{}/api", luna.address), |l| l.0.clone()),
+                live.as_ref().map_or(MODEL, |l| l.1.as_str())
             ),
         )
         .unwrap();
