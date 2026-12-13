@@ -179,6 +179,88 @@ async fn shell_requires_owner_opt_in_and_capability() {
 }
 
 #[tokio::test]
+async fn owner_file_operations_validate_input_gate_and_methods() {
+    let device =
+        ok(r#"{"model":"station","architecture":"aarch64","features":["owner.tools.v1"]}"#);
+    let client = Luna::new("http://127.0.0.1:1/api", "station", None).unwrap();
+    assert!(matches!(
+        client.owner_upload("scripts", "a.sh", vec![1]).await,
+        Err(Error::Capability)
+    ));
+    let client = client.with_owner_tools(true);
+    for (kind, name) in [("sounds", "a.wav"), ("scripts", "../a.sh"), ("scripts", "")] {
+        assert!(
+            matches!(
+                client.owner_upload(kind, name, vec![1]).await,
+                Err(Error::Input)
+            ),
+            "{kind}/{name}"
+        );
+    }
+    assert!(matches!(
+        client.owner_upload("scripts", "a.sh", vec![]).await,
+        Err(Error::Input)
+    ));
+    let (url, task) = server(vec![
+        device.clone(),
+        ok(r#"{"ok":true}"#),
+        device.clone(),
+        ok("[]"),
+        device.clone(),
+        ok("null"),
+        device,
+        ok("{}"),
+    ])
+    .await;
+    let client = Luna::new(&url, "station", None)
+        .unwrap()
+        .with_owner_tools(true);
+    client
+        .owner_upload("scripts", "a.sh", b"echo".to_vec())
+        .await
+        .unwrap();
+    assert!(client.owner_files().await.unwrap().is_empty());
+    client.owner_delete("firmware", "x.bin").await.unwrap();
+    client.run_script("a.sh", "echo").await.unwrap();
+    let requests = task.await.unwrap();
+    assert!(requests[1].starts_with("POST /api/owner/files/scripts/a.sh "));
+    assert!(requests[1].ends_with("echo"));
+    assert!(requests[3].starts_with("GET /api/owner/files "));
+    assert!(requests[5].starts_with("DELETE /api/owner/files/firmware/x.bin "));
+    assert!(requests[7].starts_with("POST /api/owner/scripts/run "));
+}
+
+#[tokio::test]
+async fn package_invocation_requires_opt_in_enabled_compatible_manifest() {
+    let client = Luna::new("http://127.0.0.1:1/api", "station", None).unwrap();
+    assert!(matches!(
+        client.invoke_plugin("tool").await,
+        Err(Error::Capability)
+    ));
+    let device = ok(r#"{"model":"station","architecture":"aarch64","features":[]}"#);
+    let off = ok(r#"[{"manifest":{"id":"tool"},"enabled":false,"compatible":true}]"#);
+    let on = ok(r#"[{"manifest":{"id":"tool"},"enabled":true,"compatible":true}]"#);
+    let (url, task) = server(vec![device.clone(), off, device.clone(), on, ok("{}")]).await;
+    let client = Luna::new(&url, "station", None)
+        .unwrap()
+        .with_packages(true);
+    assert!(matches!(
+        client.invoke_plugin("../x").await,
+        Err(Error::Input)
+    ));
+    assert!(matches!(
+        client.invoke_plugin("tool").await,
+        Err(Error::Capability)
+    ));
+    assert_eq!(
+        client.invoke_plugin("tool").await.unwrap()["plugin"],
+        "tool"
+    );
+    let requests = task.await.unwrap();
+    assert!(requests[4].starts_with("POST /api/plugins/tool/invoke "));
+}
+
+#[tokio::test]
 async fn speech_phase_requires_both_owner_and_phase_capabilities() {
     let (url, task) = server(vec![ok(
         r#"{"model":"station","architecture":"aarch64","features":["owner.tools.v1"]}"#,

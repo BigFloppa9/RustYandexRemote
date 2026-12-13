@@ -184,6 +184,12 @@ pub struct Luna {
     expected_model: String,
     token: Option<String>,
     allow_owner_tools: bool,
+    allow_packages: bool,
+}
+
+enum Body {
+    Json(serde_json::Value),
+    Bytes(Vec<u8>),
 }
 
 impl Luna {
@@ -225,11 +231,17 @@ impl Luna {
             expected_model: expected_model.into(),
             token,
             allow_owner_tools: false,
+            allow_packages: false,
         })
     }
 
     pub fn with_owner_tools(mut self, enabled: bool) -> Self {
         self.allow_owner_tools = enabled;
+        self
+    }
+
+    pub fn with_packages(mut self, enabled: bool) -> Self {
+        self.allow_packages = enabled;
         self
     }
 
@@ -240,7 +252,7 @@ impl Luna {
         if !RETRY_GET.contains(&path)
             && path != "audio/jobs"
             && !job_path
-            && !matches!(path, "owner/system" | "owner/phase")
+            && !matches!(path, "owner/system" | "owner/phase" | "owner/files")
         {
             return Err(Error::Config);
         }
@@ -334,13 +346,26 @@ impl Luna {
         body: Option<serde_json::Value>,
         timeout: Duration,
     ) -> Result<serde_json::Value, Error> {
+        self.send(reqwest::Method::POST, path, body.map(Body::Json), timeout)
+            .await
+    }
+
+    async fn send(
+        &self,
+        method: reqwest::Method,
+        path: &str,
+        body: Option<Body>,
+        timeout: Duration,
+    ) -> Result<serde_json::Value, Error> {
         let url = self.base.join(path).map_err(|_| Error::Config)?;
-        let mut request = self.http.post(url).timeout(timeout);
+        let mut request = self.http.request(method, url).timeout(timeout);
         if let Some(token) = &self.token {
             request = request.bearer_auth(token);
         }
-        if let Some(value) = body {
-            request = request.json(&value);
+        match body {
+            Some(Body::Json(value)) => request = request.json(&value),
+            Some(Body::Bytes(bytes)) => request = request.body(bytes),
+            None => {}
         }
         // A timeout may happen after a physical action. Never retry a mutation.
         let response = request.send().await.map_err(|_| Error::Unknown)?;
@@ -669,6 +694,109 @@ impl Luna {
             Duration::from_secs(20),
         )
         .await
+    }
+
+    async fn owner_gate(&self) -> Result<(), Error> {
+        if !self.allow_owner_tools {
+            return Err(Error::Capability);
+        }
+        if !self.device().await?.features.contains("owner.tools.v1") {
+            return Err(Error::Capability);
+        }
+        Ok(())
+    }
+
+    fn owner_file_path(kind: &str, name: &str) -> Result<String, Error> {
+        let valid = assets::filename(name).is_ok() && matches!(kind, "scripts" | "firmware");
+        if valid {
+            Ok(format!("owner/files/{kind}/{name}"))
+        } else {
+            Err(Error::Input)
+        }
+    }
+
+    pub async fn owner_files(&self) -> Result<Vec<serde_json::Value>, Error> {
+        self.owner_gate().await?;
+        serde_json::from_slice(&self.get("owner/files").await?).map_err(|_| Error::Response)
+    }
+
+    pub async fn owner_upload(
+        &self,
+        kind: &str,
+        name: &str,
+        data: Vec<u8>,
+    ) -> Result<serde_json::Value, Error> {
+        let path = Self::owner_file_path(kind, name)?;
+        if data.is_empty() || data.len() > 64 * 1024 * 1024 {
+            return Err(Error::Input);
+        }
+        self.owner_gate().await?;
+        self.send(
+            reqwest::Method::POST,
+            &path,
+            Some(Body::Bytes(data)),
+            Duration::from_secs(60),
+        )
+        .await
+    }
+
+    pub async fn owner_delete(&self, kind: &str, name: &str) -> Result<(), Error> {
+        let path = Self::owner_file_path(kind, name)?;
+        self.owner_gate().await?;
+        self.send(
+            reqwest::Method::DELETE,
+            &path,
+            None,
+            Duration::from_secs(10),
+        )
+        .await
+        .map(|_| ())
+    }
+
+    pub async fn run_script(&self, name: &str, source: &str) -> Result<serde_json::Value, Error> {
+        assets::filename(name).map_err(|_| Error::Input)?;
+        if source.is_empty() || source.len() > 1024 * 1024 || source.contains('\0') {
+            return Err(Error::Input);
+        }
+        self.owner_gate().await?;
+        self.post_timeout(
+            "owner/scripts/run",
+            Some(serde_json::json!({"name": name, "source": source})),
+            Duration::from_secs(35),
+        )
+        .await
+    }
+
+    pub async fn invoke_plugin(&self, plugin: &str) -> Result<serde_json::Value, Error> {
+        if !self.allow_packages {
+            return Err(Error::Capability);
+        }
+        if plugin.is_empty()
+            || plugin.len() > 80
+            || !plugin
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'.' | b'-'))
+        {
+            return Err(Error::Input);
+        }
+        let entry = self
+            .plugins()
+            .await?
+            .into_iter()
+            .find(|p| p.pointer("/manifest/id").and_then(|v| v.as_str()) == Some(plugin));
+        let usable = entry.is_some_and(|p| {
+            p.get("enabled") == Some(&serde_json::json!(true))
+                && p.get("compatible") == Some(&serde_json::json!(true))
+        });
+        if !usable {
+            return Err(Error::Capability);
+        }
+        self.post(
+            &format!("plugins/{plugin}/invoke"),
+            Some(serde_json::json!({"args": []})),
+        )
+        .await?;
+        Ok(serde_json::json!({"status": "accepted", "plugin": plugin}))
     }
 
     pub async fn owner_status(&self, phase: bool) -> Result<serde_json::Value, Error> {
