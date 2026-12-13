@@ -1,0 +1,169 @@
+//! Experimental pure command slice. No polling, network delivery, or production switch.
+use crate::{
+    store::{Role, Store, StoreError},
+    Error, Luna,
+};
+use std::{collections::HashMap, sync::Arc};
+use tokio::sync::Mutex;
+
+#[derive(Debug)]
+pub enum EngineError {
+    Forbidden,
+    Invalid,
+    Duplicate,
+    Unknown,
+    Device(Error),
+}
+
+pub struct Station {
+    pub label: String,
+    pub client: Luna,
+    operation: Mutex<()>,
+}
+
+impl Station {
+    pub fn new(label: String, client: Luna) -> Self {
+        Self {
+            label,
+            client,
+            operation: Mutex::new(()),
+        }
+    }
+}
+
+pub struct Engine {
+    store: Mutex<Store>,
+    stations: HashMap<String, Arc<Station>>,
+    default_station: String,
+    started_at: i64,
+}
+
+pub struct Message<'a> {
+    pub user: i64,
+    pub chat: i64,
+    pub chat_type: &'a str,
+    pub date: i64,
+    pub request_id: &'a str,
+    pub text: &'a str,
+    pub now: f64,
+}
+
+impl Engine {
+    pub fn new(
+        store: Store,
+        stations: HashMap<String, Arc<Station>>,
+        default_station: String,
+        started_at: i64,
+    ) -> Result<Self, EngineError> {
+        if !stations.contains_key(&default_station) {
+            return Err(EngineError::Invalid);
+        }
+        Ok(Self {
+            store: Mutex::new(store),
+            stations,
+            default_station,
+            started_at,
+        })
+    }
+
+    pub async fn handle(&self, message: Message<'_>) -> Result<String, EngineError> {
+        if message.chat_type != "private"
+            || message.user != message.chat
+            || message.date < self.started_at
+        {
+            return Err(EngineError::Forbidden);
+        }
+        let mut words = message.text.split_whitespace();
+        let command = words.next().unwrap_or("").split('@').next().unwrap_or("");
+        let args: Vec<_> = words.collect();
+        let minimum = match command {
+            "/start" | "/menu" | "/status" => Role::Viewer,
+            "/volume" if args.is_empty() => Role::Viewer,
+            "/volume" => Role::Operator,
+            _ => return Err(EngineError::Invalid),
+        };
+        let (station_id, station) = {
+            let store = self.store.lock().await;
+            store.require(message.user, minimum).map_err(map_store)?;
+            let id = store
+                .selected(message.user, &self.default_station)
+                .map_err(map_store)?;
+            let station = self.stations.get(&id).ok_or(EngineError::Invalid)?.clone();
+            (id, station)
+        };
+        if matches!(command, "/start" | "/menu") {
+            return Ok(format!(
+                "🏠 Управление станцией\n📍 {}\n\n/status — связь\n/volume — громкость",
+                escape_html(&station.label)
+            ));
+        }
+        let percent = if command == "/volume" && !args.is_empty() {
+            if args.len() != 1 || !args[0].bytes().all(|c| c.is_ascii_digit()) {
+                return Err(EngineError::Invalid);
+            }
+            let value: u8 = args[0].parse().map_err(|_| EngineError::Invalid)?;
+            if value > 100 {
+                return Err(EngineError::Invalid);
+            }
+            Some(value)
+        } else {
+            None
+        };
+        let _station_guard = station.operation.lock().await;
+        {
+            let store = self.store.lock().await;
+            store.require(message.user, minimum).map_err(map_store)?;
+            if !store
+                .begin_action(
+                    message.request_id,
+                    message.user,
+                    &station_id,
+                    command,
+                    message.now,
+                )
+                .map_err(map_store)?
+            {
+                return Err(EngineError::Duplicate);
+            }
+        }
+        let result = match command {
+            "/status" => station
+                .client
+                .device()
+                .await
+                .map(|_| format!("🟢 {}: на связи", escape_html(&station.label))),
+            "/volume" => match percent {
+                Some(percent) => station.client.set_volume(percent).await,
+                None => station.client.volume().await,
+            }
+            .map(|v| format!("🔉 Громкость: {v}%")),
+            _ => unreachable!(),
+        };
+        let status = match &result {
+            Ok(_) => "ok",
+            Err(Error::Unknown | Error::Transport) if percent.is_some() => "unknown",
+            Err(_) => "failed",
+        };
+        self.store
+            .lock()
+            .await
+            .finish_action(message.request_id, status)
+            .map_err(map_store)?;
+        result.map_err(EngineError::Device)
+    }
+}
+
+fn map_store(error: StoreError) -> EngineError {
+    match error {
+        StoreError::Forbidden => EngineError::Forbidden,
+        StoreError::Invalid => EngineError::Invalid,
+        _ => EngineError::Unknown,
+    }
+}
+
+fn escape_html(value: &str) -> String {
+    value
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}

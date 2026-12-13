@@ -1,0 +1,91 @@
+use stationbot_luna::{
+    engine::{Engine, EngineError, Message, Station},
+    store::Store,
+    Luna,
+};
+use std::{collections::HashMap, sync::Arc};
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    net::TcpListener,
+};
+
+fn message<'a>(user: i64, text: &'a str, id: &'a str) -> Message<'a> {
+    Message {
+        user,
+        chat: user,
+        chat_type: "private",
+        date: 200,
+        request_id: id,
+        text,
+        now: 200.0,
+    }
+}
+
+#[tokio::test]
+async fn unauthorized_and_stale_messages_do_not_touch_station() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = Store::open(&temp.path().join("db"), 1).unwrap();
+    let client = Luna::new("http://127.0.0.1:1/api", "model", None).unwrap();
+    let mut stations = HashMap::new();
+    stations.insert("mini".into(), Arc::new(Station::new("Мини".into(), client)));
+    let engine = Engine::new(store, stations, "mini".into(), 100).unwrap();
+    assert!(matches!(
+        engine.handle(message(2, "/volume 40", "a")).await,
+        Err(EngineError::Forbidden)
+    ));
+    let mut old = message(1, "/volume 40", "b");
+    old.date = 99;
+    assert!(matches!(
+        engine.handle(old).await,
+        Err(EngineError::Forbidden)
+    ));
+    let mut group = message(1, "/status", "c");
+    group.chat_type = "group";
+    assert!(matches!(
+        engine.handle(group).await,
+        Err(EngineError::Forbidden)
+    ));
+    assert!(engine
+        .handle(message(1, "/menu", "d"))
+        .await
+        .unwrap()
+        .contains("Мини"));
+}
+
+#[tokio::test]
+async fn repeated_telegram_update_does_not_repeat_device_request() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let task = tokio::spawn(async move {
+        let (mut socket, _) = listener.accept().await.unwrap();
+        let mut bytes = [0; 2048];
+        assert!(socket.read(&mut bytes).await.unwrap() > 0);
+        let body = r#"{"model":"model","architecture":"aarch64","features":[]}"#;
+        socket
+            .write_all(
+                format!(
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                )
+                .as_bytes(),
+            )
+            .await
+            .unwrap();
+    });
+    let temp = tempfile::tempdir().unwrap();
+    let store = Store::open(&temp.path().join("db"), 1).unwrap();
+    let client = Luna::new(&format!("http://{addr}/api"), "model", None).unwrap();
+    let mut stations = HashMap::new();
+    stations.insert("mini".into(), Arc::new(Station::new("Мини".into(), client)));
+    let engine = Engine::new(store, stations, "mini".into(), 100).unwrap();
+    assert!(engine
+        .handle(message(1, "/status", "update:1"))
+        .await
+        .unwrap()
+        .contains("на связи"));
+    assert!(matches!(
+        engine.handle(message(1, "/status", "update:1")).await,
+        Err(EngineError::Duplicate)
+    ));
+    task.await.unwrap();
+}
