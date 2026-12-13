@@ -11,7 +11,7 @@ use crate::{
     ui::{btn, markup, prompt_text, Interface, Mode, Rows},
 };
 use serde_json::Value;
-use std::{collections::HashMap, sync::Arc, time::Duration};
+use std::{sync::Arc, time::Duration};
 use tokio::sync::Semaphore;
 use tokio_util::sync::CancellationToken;
 
