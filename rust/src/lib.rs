@@ -13,6 +13,7 @@ pub mod instance;
 pub mod legacy_history;
 pub mod poll_slice;
 pub mod presentation;
+pub mod service;
 pub mod store;
 pub mod telegram_api;
 pub mod telegram_update;
@@ -261,7 +262,10 @@ impl Luna {
         if !RETRY_GET.contains(&path)
             && path != "audio/jobs"
             && !job_path
-            && !matches!(path, "owner/system" | "owner/phase" | "owner/files")
+            && !matches!(
+                path,
+                "owner/system" | "owner/phase" | "owner/files" | "alice/command?timeout_ms=1000"
+            )
         {
             return Err(Error::Config);
         }
@@ -468,6 +472,19 @@ impl Luna {
             return Err(Error::Capability);
         }
         Ok(clock)
+    }
+
+    /// Live clock status exactly as LUNA reports it.
+    pub async fn clock_status(&self) -> Result<serde_json::Value, Error> {
+        self.clock().await?;
+        serde_json::from_slice(&self.get("clock").await?).map_err(|_| Error::Response)
+    }
+
+    /// Wait up to one second for a spoken command addressed to Alice (owner speech tools).
+    pub async fn alice_command(&self) -> Result<serde_json::Value, Error> {
+        self.device().await?;
+        serde_json::from_slice(&self.get("alice/command?timeout_ms=1000").await?)
+            .map_err(|_| Error::Response)
     }
 
     pub async fn set_clock(&self, time: Option<&str>) -> Result<serde_json::Value, Error> {

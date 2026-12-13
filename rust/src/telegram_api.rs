@@ -51,6 +51,34 @@ fn valid_file_path(path: &str) -> bool {
         })
 }
 
+/// Telegram upload type; each maps to a dedicated Bot API method and form field.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FileKind {
+    Document,
+    Audio,
+    Photo,
+    Video,
+}
+
+impl FileKind {
+    fn method(self) -> &'static str {
+        match self {
+            Self::Document => "sendDocument",
+            Self::Audio => "sendAudio",
+            Self::Photo => "sendPhoto",
+            Self::Video => "sendVideo",
+        }
+    }
+    fn field(self) -> &'static str {
+        match self {
+            Self::Document => "document",
+            Self::Audio => "audio",
+            Self::Photo => "photo",
+            Self::Video => "video",
+        }
+    }
+}
+
 #[derive(Debug, Error)]
 pub enum TelegramError {
     #[error("invalid Telegram configuration")]
@@ -117,7 +145,13 @@ impl TelegramClient {
     async fn call(&self, method: &str, body: Value) -> Result<Value, TelegramError> {
         if !matches!(
             method,
-            "getUpdates" | "sendMessage" | "answerCallbackQuery" | "getFile"
+            "getUpdates"
+                | "sendMessage"
+                | "editMessageText"
+                | "answerCallbackQuery"
+                | "getFile"
+                | "setMyCommands"
+                | "setChatMenuButton"
         ) {
             return Err(TelegramError::Config);
         }
@@ -164,11 +198,66 @@ impl TelegramClient {
     }
 
     pub async fn answer_callback(&self, id: &str) -> Result<(), TelegramError> {
+        self.answer_callback_text(id, None).await
+    }
+
+    /// Answer a callback; text is shown as an alert so the user cannot miss a refusal.
+    pub async fn answer_callback_text(
+        &self,
+        id: &str,
+        alert: Option<&str>,
+    ) -> Result<(), TelegramError> {
         if id.is_empty() || id.len() > 256 {
             return Err(TelegramError::Config);
         }
-        self.call("answerCallbackQuery", json!({"callback_query_id":id}))
-            .await?;
+        let mut body = json!({"callback_query_id":id});
+        if let Some(text) = alert {
+            body["text"] = json!(text.chars().take(200).collect::<String>());
+            body["show_alert"] = json!(true);
+        }
+        self.call("answerCallbackQuery", body).await?;
+        Ok(())
+    }
+
+    pub async fn edit_message(
+        &self,
+        chat_id: i64,
+        message_id: i64,
+        text: &str,
+        keyboard: Option<Value>,
+    ) -> Result<Value, TelegramError> {
+        if text.is_empty() || text.chars().count() > 4096 || message_id <= 0 {
+            return Err(TelegramError::Config);
+        }
+        let mut body =
+            json!({"chat_id":chat_id,"message_id":message_id,"text":text,"parse_mode":"HTML"});
+        if let Some(keyboard) = keyboard {
+            body["reply_markup"] = keyboard;
+        }
+        self.call("editMessageText", body).await
+    }
+
+    /// Publish the slash-command list for everyone and for the owner chat, then show it in the menu button.
+    pub async fn publish_commands(
+        &self,
+        commands: &[(&str, &str)],
+        owner: i64,
+    ) -> Result<(), TelegramError> {
+        let list: Vec<Value> = commands
+            .iter()
+            .map(|(command, description)| json!({"command":command,"description":description}))
+            .collect();
+        self.call("setMyCommands", json!({"commands":list})).await?;
+        self.call(
+            "setMyCommands",
+            json!({"commands":list,"scope":{"type":"chat","chat_id":owner}}),
+        )
+        .await?;
+        self.call(
+            "setChatMenuButton",
+            json!({"chat_id":owner,"menu_button":{"type":"commands"}}),
+        )
+        .await?;
         Ok(())
     }
 
@@ -212,6 +301,19 @@ impl TelegramClient {
         filename: &str,
         caption: &str,
     ) -> Result<Value, TelegramError> {
+        self.send_file(FileKind::Document, chat_id, data, filename, caption, None)
+            .await
+    }
+
+    pub async fn send_file(
+        &self,
+        kind: FileKind,
+        chat_id: i64,
+        data: Vec<u8>,
+        filename: &str,
+        caption: &str,
+        keyboard: Option<Value>,
+    ) -> Result<Value, TelegramError> {
         if data.is_empty()
             || data.len() > SEND_LIMIT
             || filename.is_empty()
@@ -225,14 +327,17 @@ impl TelegramClient {
             return Err(TelegramError::Config);
         }
         let part = reqwest::multipart::Part::bytes(data).file_name(filename.to_owned());
-        let form = reqwest::multipart::Form::new()
+        let mut form = reqwest::multipart::Form::new()
             .text("chat_id", chat_id.to_string())
             .text("caption", caption.to_owned())
             .text("parse_mode", "HTML")
-            .part("document", part);
+            .part(kind.field(), part);
+        if let Some(keyboard) = keyboard {
+            form = form.text("reply_markup", keyboard.to_string());
+        }
         let url = self
             .base
-            .join(&format!("/bot{}/sendDocument", self.token))
+            .join(&format!("/bot{}/{}", self.token, kind.method()))
             .map_err(|_| TelegramError::Config)?;
         let response = self
             .http
