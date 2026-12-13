@@ -2,7 +2,7 @@
 
 This crate is an incomplete migration slice. It is not a Telegram bot, installer,
 or production replacement. It provides bounded JSON responses, model and
-capability checks, volume reads/writes, and ring/logo LED operations. The
+capability checks, volume reads/writes, ring/logo LED operations, and clocks. The
 current tests use a local mock server; no station actions were performed.
 
 Run `cargo test --locked` and `cargo clippy --locked --all-targets -- -D warnings`.

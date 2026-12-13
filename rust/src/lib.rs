@@ -55,6 +55,15 @@ pub struct Device {
     pub led: Option<Topology>,
 }
 
+#[derive(Debug, Deserialize)]
+pub struct Clock {
+    pub available: bool,
+    #[serde(default)]
+    pub text_available: bool,
+    #[serde(default)]
+    pub segments: Vec<String>,
+}
+
 pub struct Luna {
     http: reqwest::Client,
     base: Url,
@@ -270,6 +279,43 @@ impl Luna {
                 .await
             }
             None => self.post(&format!("led/off/{zone}"), None).await,
+        }
+    }
+
+    pub async fn clock(&self) -> Result<Clock, Error> {
+        self.device().await?;
+        let clock: Clock =
+            serde_json::from_slice(&self.get("clock").await?).map_err(|_| Error::Response)?;
+        if !clock.available {
+            return Err(Error::Capability);
+        }
+        Ok(clock)
+    }
+
+    pub async fn set_clock(&self, time: Option<&str>) -> Result<serde_json::Value, Error> {
+        if let Some(time) = time {
+            let bytes = time.as_bytes();
+            if bytes.len() != 5
+                || bytes[2] != b':'
+                || ![bytes[0], bytes[1], bytes[3], bytes[4]]
+                    .iter()
+                    .all(u8::is_ascii_digit)
+                || (bytes[0] - b'0') * 10 + bytes[1] - b'0' > 23
+                || (bytes[3] - b'0') * 10 + bytes[4] - b'0' > 59
+            {
+                return Err(Error::Input);
+            }
+        }
+        self.clock().await?;
+        match time {
+            Some(time) => {
+                self.post(
+                    "clock",
+                    Some(serde_json::json!({"time":time,"brightness":100})),
+                )
+                .await
+            }
+            None => self.post("clock/off", None).await,
         }
     }
 }

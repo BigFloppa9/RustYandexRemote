@@ -115,3 +115,22 @@ async fn led_requires_advertised_topology() {
     ));
     assert_eq!(task.await.unwrap().len(), 1);
 }
+
+#[tokio::test]
+async fn clock_mutation_checks_live_availability_and_valid_time() {
+    let (url, task) = server(vec![
+        ok(r#"{"model":"station","architecture":"aarch64","features":[]}"#),
+        ok(r#"{"available":false}"#),
+    ])
+    .await;
+    let client = Luna::new(&url, "station", None).unwrap();
+    assert!(matches!(
+        client.set_clock(Some("25:10")).await,
+        Err(Error::Input)
+    ));
+    assert!(matches!(
+        client.set_clock(Some("12:30")).await,
+        Err(Error::Capability)
+    ));
+    assert_eq!(task.await.unwrap().len(), 2);
+}
