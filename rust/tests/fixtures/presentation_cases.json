@@ -1,0 +1,463 @@
+[
+ {
+  "action": "status",
+  "value": {
+   "station": "A",
+   "model": "m",
+   "online": true,
+   "runtime_version": "3.1.0"
+  },
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>📡 Статус станции</b>\n📍 Станция &amp; 1\n\n🟢 На связи\nУправление доступно через LUNA · runtime <b>3.1.0</b>"
+ },
+ {
+  "action": "status",
+  "value": {
+   "online": false
+  },
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>📡 Статус станции</b>\n📍 Станция &amp; 1\n\n🔴 Не отвечает\nУправление доступно через LUNA · runtime <b>неизвестен</b>"
+ },
+ {
+  "action": "volume_get",
+  "value": {
+   "percent": 40
+  },
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>🔉 Громкость</b>\n📍 Станция &amp; 1\n\n<b>40%</b>\n🟦🟦🟦🟦▫️▫️▫️▫️▫️▫️\nВыберите комфортную громкость кнопками ниже."
+ },
+ {
+  "action": "volume",
+  "value": {
+   "percent": 100
+  },
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>🔉 Громкость</b>\n📍 Станция &amp; 1\n\n<b>100%</b>\n🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦\nВыберите комфортную громкость кнопками ниже."
+ },
+ {
+  "action": "volume_get",
+  "value": {
+   "percent": 0
+  },
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>🔉 Громкость</b>\n📍 Станция &amp; 1\n\n<b>0%</b>\n▫️▫️▫️▫️▫️▫️▫️▫️▫️▫️\nВыберите комфортную громкость кнопками ниже."
+ },
+ {
+  "action": "volume",
+  "value": {},
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>🔉 Громкость</b>\n📍 Станция &amp; 1\n\n⚠️ Станция не сообщила текущую громкость."
+ },
+ {
+  "action": "health",
+  "value": {
+   "model": "m",
+   "sensors": [
+    {
+     "kind": "temperature",
+     "value": 41.5,
+     "unit": "celsius"
+    },
+    {
+     "kind": "ambient_light",
+     "value": null,
+     "unit": "lux"
+    },
+    {
+     "kind": "x",
+     "value": 3,
+     "unit": "u<"
+    }
+   ]
+  },
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>🩺 Диагностика</b>\n📍 Станция &amp; 1\n\n🌡 Температура: <b>41.5 °C</b>\n💡 Освещённость: <b>нет данных лк</b>\n📊 Датчик: <b>3 u&lt;</b>"
+ },
+ {
+  "action": "system",
+  "value": {
+   "sensors": [],
+   "uptime": "93784.12 1000",
+   "memory": "MemTotal: 262144 kB\nMemAvailable: 131072 kB\n",
+   "load": "0.10 0.20 0.30 1/100 5",
+   "wireless": {
+    "rssi": -50,
+    "ssid": "a&b"
+   },
+   "network": "wlan0: 0000 70. -55. 0"
+  },
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>⚙️ Система</b>\n📍 Станция &amp; 1\n\n⏱ Работает: <b>1 дн. 2 ч. 3 мин.</b>\n🧠 RAM: <b>128 / 256 МиБ</b>\n⚡ Нагрузка CPU (1/5/15 мин): 0.10 / 0.20 / 0.30\n📶 Wi-Fi: rssi: -50 · ssid: a&amp;b\n📶 Wi-Fi: <b>-55 dBm</b>"
+ },
+ {
+  "action": "network",
+  "value": {
+   "model": "m",
+   "luna_rtt_ms": 12,
+   "reachable": true
+  },
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>🌐 Проверка связи</b>\n📍 Станция &amp; 1\n\n🟢 Связь со станцией установлена\n⚡ Задержка: <b>12 мс</b>"
+ },
+ {
+  "action": "media_get",
+  "value": {
+   "providers": [],
+   "selected": null
+  },
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>🎵 Плеер</b>\n📍 Станция &amp; 1\n\nПлеер пока не подключён.\nДля управления музыкой нужен настроенный медиапровайдер LUNA.\nЗвуки и голосовые доступны в разделе «Саундборд»."
+ },
+ {
+  "action": "media_get",
+  "value": {
+   "providers": [
+    "x"
+   ],
+   "selected": "x"
+  },
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>🎵 Плеер</b>\n📍 Станция &amp; 1\n\n🎵 Музыкальный провайдер подключён\nВыбран: x"
+ },
+ {
+  "action": "media",
+  "value": {
+   "status": "accepted",
+   "operation": {}
+  },
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>🎵 Плеер</b>\n📍 Станция &amp; 1\n\n⏳ Команда передана плееру. Выполнение ещё не подтверждено."
+ },
+ {
+  "action": "shell",
+  "value": {
+   "exit_code": 0,
+   "stdout": "ok <b>",
+   "stderr": "",
+   "timed_out": false
+  },
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>💻 Терминал</b>\n📍 Станция &amp; 1\n\n✅ Код завершения: <b>0</b>\n<b>Вывод</b>\n<pre>ok &lt;b&gt;</pre>"
+ },
+ {
+  "action": "shell",
+  "value": {
+   "exit_code": 2,
+   "stdout": "",
+   "stderr": "bad",
+   "timed_out": true
+  },
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>💻 Терминал</b>\n📍 Станция &amp; 1\n\n⚠️ Код завершения: <b>2</b>\n⌛ Превышено время выполнения\n<b>Ошибки</b>\n<pre>bad</pre>"
+ },
+ {
+  "action": "sounds",
+  "value": [],
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>🎛 Саундборд</b>\n📍 Станция &amp; 1\n\nЗвуков пока нет. Добавьте первый аудиофайл кнопкой ниже."
+ },
+ {
+  "action": "sounds",
+  "value": [
+   {
+    "kind": "sounds",
+    "name": "a.wav",
+    "bytes": 2048
+   },
+   {
+    "name": "big.wav",
+    "bytes": 5242880
+   }
+  ],
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>🎛 Саундборд</b>\n📍 Станция &amp; 1\n\n🎵 <b>a.wav</b> · 2.0 КиБ\n🎵 <b>big.wav</b> · 5.0 МиБ"
+ },
+ {
+  "action": "scripts",
+  "value": [
+   {
+    "name": "x.sh",
+    "bytes": 10
+   }
+  ],
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>💻 Скрипты</b>\n📍 Станция &amp; 1\n\n📄 <b>x.sh</b> · 0.0 КиБ"
+ },
+ {
+  "action": "firmware",
+  "value": [],
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>📦 Образы</b>\n📍 Станция &amp; 1\n\nСохранённых образов пока нет."
+ },
+ {
+  "action": "plugins",
+  "value": [
+   {
+    "id": "p1",
+    "enabled": true,
+    "compatible": true,
+    "running": true
+   },
+   {
+    "id": null,
+    "enabled": false
+   }
+  ],
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>📦 Пакеты</b>\n📍 Станция &amp; 1\n\n🟢 <b>p1</b> · включён\n⚪ <b>None</b> · выключен"
+ },
+ {
+  "action": "history",
+  "value": [
+   {
+    "station": "a",
+    "action": "volume",
+    "status": "ok",
+    "created": 1790000000
+   },
+   {
+    "action": "zzz",
+    "status": "weird",
+    "created": "bad"
+   }
+  ],
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>📜 История действий</b>\n📍 Станция &amp; 1\n\n🔉 Громкость · ✅ Готово\n<i>21.09 · 17:13</i>\nzzz · ❔\n<i>—</i>"
+ },
+ {
+  "action": "dialogs",
+  "value": [
+   {
+    "question": "q<",
+    "answer": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "created": 1790000000.5
+   }
+  ],
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>💬 Диалоги</b>\n📍 Станция &amp; 1\n\n💬 <b>q&lt;</b>\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…\n<i>21.09 · 17:13</i>"
+ },
+ {
+  "action": "suggestions",
+  "value": [
+   {
+    "user_id": 1,
+    "text": "idea",
+    "created": 1790000000
+   }
+  ],
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>💡 Предложения</b>\n📍 Станция &amp; 1\n\n💡 idea\n<i>21.09 · 17:13</i>"
+ },
+ {
+  "action": "timers",
+  "value": [
+   {
+    "id": "abc",
+    "station": "a",
+    "due": 1790000000,
+    "status": "pending"
+   }
+  ],
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>⏰ Ваши таймеры</b>\n📍 Станция &amp; 1\n\n⏰ <b>21.09 · 17:13</b> · ⏳ Ожидает"
+ },
+ {
+  "action": "audio_jobs",
+  "value": [
+   {
+    "id": "1",
+    "state": "playing",
+    "cleanup": "pending"
+   },
+   {
+    "state": "succeeded",
+    "cleanup": "complete"
+   }
+  ],
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>🎧 Воспроизведение</b>\n📍 Станция &amp; 1\n\n▶️ Воспроизводится · временный файл: ⏳ Ожидает\n✅ Завершено · временный файл: ✅ Удалён"
+ },
+ {
+  "action": "tts",
+  "value": {
+   "id": "f4699352-dc59-4760-8c82-bf53e2bfcf0f",
+   "state": "queued",
+   "cleanup": "pending",
+   "station_volume_percent": 30,
+   "playback_volume_percent": 30
+  },
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>✅ Результат действия</b>\n📍 Станция &amp; 1\n\n⏳ В очереди\n🔉 Громкость станции: <b>30%</b>\n🎚 Уровень файла: <b>30%</b>"
+ },
+ {
+  "action": "tts",
+  "value": {
+   "state": "zzz",
+   "cleanup": "pending"
+  },
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>✅ Результат действия</b>\n📍 Станция &amp; 1\n\n⏳ Результат уточняется"
+ },
+ {
+  "action": "clock_get",
+  "value": {
+   "available": true
+  },
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>🕒 Часы</b>\n📍 Станция &amp; 1\n\n🕒 Экран доступен\nВыберите пресет, яркость или введите своё время."
+ },
+ {
+  "action": "clock_get",
+  "value": {
+   "available": false
+  },
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>🕒 Часы</b>\n📍 Станция &amp; 1\n\nУ станции нет доступного экрана.\nВыберите пресет, яркость или введите своё время."
+ },
+ {
+  "action": "capabilities",
+  "value": {
+   "model": "m",
+   "architecture": "a",
+   "features": [],
+   "ring_count": 3,
+   "logo_count": 0
+  },
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>🔎 Возможности станции</b>\n📍 Станция &amp; 1\n\nВозможности определяются подключённой станцией.\n📍 Модель: <code>m</code>\n🌈 Светодиоды: кольцо 3, логотип 0"
+ },
+ {
+  "action": "discover",
+  "value": {
+   "adb_candidates": [
+    "10.0.0.5",
+    "10.0.0.6"
+   ]
+  },
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>🔎 Поиск станций</b>\n📍 Станция &amp; 1\n\n🔎 Найдено кандидатов: <b>2</b>\n• 10.0.0.5\n• 10.0.0.6\nПодключение и модель нужно проверить перед добавлением."
+ },
+ {
+  "action": "stop",
+  "value": {
+   "cancellation_requested": []
+  },
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>⏹ Остановка звука</b>\n📍 Станция &amp; 1\n\n⏹ Запрос остановки отправлен. Текущий результат доступен в списке воспроизведения."
+ },
+ {
+  "action": "cleanup",
+  "value": {
+   "temporary_files_removed": 2
+  },
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>🧹 Очистка</b>\n📍 Станция &amp; 1\n\n🧹 Удалено временных файлов: <b>2</b>\nВаши звуки, скрипты и настройки сохранены."
+ },
+ {
+  "action": "sound_add",
+  "value": {
+   "kind": "sounds",
+   "name": "n.wav",
+   "bytes": 1234,
+   "sha256": "abababababababababababababababababababababababababababababababab"
+  },
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>🎵 Звук сохранён</b>\n📍 Станция &amp; 1\n\n📄 <b>n.wav</b>\nРазмер: 1.2 КиБ\n🔐 SHA-256\n<code>abababababababababababababababababababababababababababababababab</code>"
+ },
+ {
+  "action": "theme",
+  "value": "Тема сохранена",
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>🔔 Звуковая тема</b>\n📍 Станция &amp; 1\n\n✅ Настройки звуковой темы сохранены.\nВыберите тему, прослушайте её или измените переключатели ниже."
+ },
+ {
+  "action": "theme_flags",
+  "value": "x",
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>🔔 Настройки темы</b>\n📍 Станция &amp; 1\n\n✅ Настройки звуковой темы сохранены.\nВыберите тему, прослушайте её или измените переключатели ниже."
+ },
+ {
+  "action": "ask",
+  "value": "Привет <b>",
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>💬 Ответ помощника</b>\n📍 Станция &amp; 1\n\nПривет &lt;b&gt;"
+ },
+ {
+  "action": "led",
+  "value": "Подсветка: команда LUNA выполнена",
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>🌈 Подсветка</b>\n📍 Станция &amp; 1\n\nПодсветка: команда LUNA выполнена"
+ },
+ {
+  "action": "timer",
+  "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>⏱ Таймер установлен</b>\n📍 Станция &amp; 1\n\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…"
+ },
+ {
+  "action": "custom",
+  "value": {
+   "foo": 1
+  },
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>✨ Мои функции</b>\n📍 Станция &amp; 1\n\n✅ Запрос обработан."
+ },
+ {
+  "action": "plugins",
+  "value": {
+   "foo": 1
+  },
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>📦 Пакеты</b>\n📍 Станция &amp; 1\n\n✅ Запрос обработан."
+ },
+ {
+  "action": "history",
+  "value": [
+   1,
+   "x"
+  ],
+  "station": "Станция & 1",
+  "timezone": "Europe/Moscow",
+  "expected": "<b>📜 История действий</b>\n📍 Станция &amp; 1\n\n• 1\n• x"
+ }
+]

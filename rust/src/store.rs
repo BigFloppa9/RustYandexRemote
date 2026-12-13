@@ -296,4 +296,147 @@ impl Store {
             .execute("UPDATE timers SET status=? WHERE id=?", params![status, id])?;
         Ok(())
     }
+
+    pub fn owner_id(&self) -> i64 {
+        self.owner_id
+    }
+
+    fn rows(
+        &self,
+        sql: &str,
+        args: impl rusqlite::Params,
+    ) -> Result<Vec<serde_json::Value>, StoreError> {
+        use rusqlite::types::ValueRef;
+        let mut statement = self.db.prepare(sql)?;
+        let names: Vec<String> = statement
+            .column_names()
+            .iter()
+            .map(|n| (*n).to_owned())
+            .collect();
+        let rows = statement.query_map(args, |row| {
+            let mut object = serde_json::Map::new();
+            for (index, name) in names.iter().enumerate() {
+                let value = match row.get_ref(index)? {
+                    ValueRef::Integer(n) => serde_json::json!(n),
+                    ValueRef::Real(n) => serde_json::json!(n),
+                    ValueRef::Text(t) => serde_json::json!(String::from_utf8_lossy(t)),
+                    _ => serde_json::Value::Null,
+                };
+                object.insert(name.clone(), value);
+            }
+            Ok(serde_json::Value::Object(object))
+        })?;
+        Ok(rows.collect::<Result<Vec<_>, _>>()?)
+    }
+
+    pub fn members(&self) -> Result<Vec<serde_json::Value>, StoreError> {
+        self.rows("SELECT user_id,role FROM members ORDER BY user_id", [])
+    }
+
+    pub fn claims(&self) -> Result<Vec<serde_json::Value>, StoreError> {
+        self.rows(
+            "SELECT user_id,username,role FROM claims ORDER BY created",
+            [],
+        )
+    }
+
+    pub fn history(&self, user: i64) -> Result<Vec<serde_json::Value>, StoreError> {
+        self.rows(
+            "SELECT station,action,status,created FROM actions WHERE user_id=? ORDER BY created DESC LIMIT 20",
+            [user],
+        )
+    }
+
+    pub fn dialogs(&self, station: &str) -> Result<Vec<serde_json::Value>, StoreError> {
+        self.rows(
+            "SELECT question,answer,created FROM dialogs WHERE station=? ORDER BY created DESC LIMIT 10",
+            [station],
+        )
+    }
+
+    pub fn add_dialog(
+        &self,
+        station: &str,
+        question: &str,
+        answer: &str,
+        now: f64,
+    ) -> Result<(), StoreError> {
+        self.db.execute(
+            "INSERT INTO dialogs VALUES (?,?,?,?)",
+            params![station, question, answer, now],
+        )?;
+        Ok(())
+    }
+
+    pub fn suggestions(&self) -> Result<Vec<serde_json::Value>, StoreError> {
+        self.rows(
+            "SELECT user_id,text,created FROM suggestions ORDER BY created DESC LIMIT 20",
+            [],
+        )
+    }
+
+    pub fn add_suggestion(&self, user: i64, text: &str, now: f64) -> Result<(), StoreError> {
+        self.db.execute(
+            "INSERT INTO suggestions VALUES (?,?,?)",
+            params![user, text, now],
+        )?;
+        Ok(())
+    }
+
+    pub fn timers_for(&self, user: i64) -> Result<Vec<serde_json::Value>, StoreError> {
+        self.rows(
+            "SELECT id,station,due,status FROM timers WHERE user_id=? AND status IN ('pending','unknown')",
+            [user],
+        )
+    }
+
+    pub fn cancel_timer(&self, id: &str, user: i64) -> Result<(), StoreError> {
+        self.db.execute(
+            "UPDATE timers SET status='cancelled' WHERE id=? AND user_id=? AND status='pending'",
+            params![id, user],
+        )?;
+        Ok(())
+    }
+
+    pub fn prune(&self, days: u16, now: f64) -> Result<(), StoreError> {
+        let cutoff = now - f64::from(days) * 86400.0;
+        self.db
+            .execute("DELETE FROM actions WHERE created<?", [cutoff])?;
+        self.db.execute(
+            "DELETE FROM timers WHERE due<? AND status!='pending'",
+            [cutoff],
+        )?;
+        self.db
+            .execute("DELETE FROM claims WHERE created<?", [now - 86400.0])?;
+        self.db
+            .execute("DELETE FROM invites WHERE expires<?", [now])?;
+        Ok(())
+    }
+
+    /// Rows exported into backups (dialogs and suggestions), newest first, bounded.
+    pub fn export_history(
+        &self,
+    ) -> Result<(Vec<serde_json::Value>, Vec<serde_json::Value>), StoreError> {
+        Ok((
+            self.rows("SELECT station,question,answer,created FROM dialogs ORDER BY created DESC LIMIT 5000", [])?,
+            self.rows("SELECT user_id,text,created FROM suggestions ORDER BY created DESC LIMIT 5000", [])?,
+        ))
+    }
+
+    /// Insert imported history rows that are not already present.
+    pub fn import_dialog(&self, row: &[rusqlite::types::Value; 4]) -> Result<(), StoreError> {
+        self.db.execute(
+            "INSERT INTO dialogs (station,question,answer,created) SELECT ?1,?2,?3,?4 WHERE NOT EXISTS (SELECT 1 FROM dialogs WHERE station=?1 AND question=?2 AND answer=?3 AND created=?4)",
+            rusqlite::params_from_iter(row.iter()),
+        )?;
+        Ok(())
+    }
+
+    pub fn import_suggestion(&self, row: &[rusqlite::types::Value; 3]) -> Result<(), StoreError> {
+        self.db.execute(
+            "INSERT INTO suggestions (user_id,text,created) SELECT ?1,?2,?3 WHERE NOT EXISTS (SELECT 1 FROM suggestions WHERE user_id=?1 AND text=?2 AND created=?3)",
+            rusqlite::params_from_iter(row.iter()),
+        )?;
+        Ok(())
+    }
 }
