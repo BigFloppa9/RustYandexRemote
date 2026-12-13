@@ -3,6 +3,7 @@ pub mod assets;
 pub mod assistant;
 pub mod audio;
 pub mod backup;
+pub mod bot;
 pub mod config;
 pub mod discovery;
 pub mod display;

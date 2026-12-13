@@ -13,6 +13,10 @@ async fn bounded(response: reqwest::Response, limit: usize) -> Result<Vec<u8>, T
     if !response.status().is_success() {
         return Err(TelegramError::Api);
     }
+    read_limited(response, limit).await
+}
+
+async fn read_limited(response: reqwest::Response, limit: usize) -> Result<Vec<u8>, TelegramError> {
     if response.content_length().is_some_and(|n| n > limit as u64) {
         return Err(TelegramError::Response);
     }
@@ -29,9 +33,21 @@ async fn bounded(response: reqwest::Response, limit: usize) -> Result<Vec<u8>, T
 }
 
 async fn api_result(response: reqwest::Response) -> Result<Value, TelegramError> {
-    let bytes = bounded(response, LIMIT).await?;
-    let value: Value = serde_json::from_slice(&bytes).map_err(|_| TelegramError::Response)?;
+    let success = response.status().is_success();
+    let bytes = read_limited(response, LIMIT).await?;
+    let value: Value = match serde_json::from_slice(&bytes) {
+        Ok(value) => value,
+        Err(_) if !success => return Err(TelegramError::Api),
+        Err(_) => return Err(TelegramError::Response),
+    };
     if value.get("ok").and_then(Value::as_bool) != Some(true) {
+        if value
+            .get("description")
+            .and_then(Value::as_str)
+            .is_some_and(|d| d.contains("message is not modified"))
+        {
+            return Err(TelegramError::NotModified);
+        }
         return Err(TelegramError::Api);
     }
     value.get("result").cloned().ok_or(TelegramError::Response)
@@ -87,6 +103,8 @@ pub enum TelegramError {
     Transport,
     #[error("Telegram rejected the request")]
     Api,
+    #[error("message content is unchanged")]
+    NotModified,
     #[error("invalid Telegram response")]
     Response,
 }
@@ -152,6 +170,7 @@ impl TelegramClient {
                 | "getFile"
                 | "setMyCommands"
                 | "setChatMenuButton"
+                | "deleteWebhook"
         ) {
             return Err(TelegramError::Config);
         }
@@ -195,6 +214,13 @@ impl TelegramClient {
             body["reply_markup"] = keyboard;
         }
         self.call("sendMessage", body).await
+    }
+
+    /// Long polling needs a clean slate if a webhook was configured earlier; pending updates stay.
+    pub async fn delete_webhook(&self) -> Result<(), TelegramError> {
+        self.call("deleteWebhook", json!({"drop_pending_updates": false}))
+            .await?;
+        Ok(())
     }
 
     pub async fn answer_callback(&self, id: &str) -> Result<(), TelegramError> {
