@@ -15,6 +15,7 @@ def main():
     parser.add_argument("--runtime", type=Path, required=True)
     parser.add_argument("--luna-source", type=Path, required=True)
     parser.add_argument("--notices", type=Path, required=True)
+    parser.add_argument("--rust-dir", type=Path, help="directory with stationbot-* Rust binaries to bundle")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     import sys
@@ -24,7 +25,7 @@ def main():
     output = root / "dist" / f"stationbot-{__version__}-installer"
     output.mkdir(parents=True, exist_ok=True)
     wheel = root / "dist" / f"telegram_control_luna-{__version__}-py3-none-any.whl"
-    copies = ["install.cmd", "install.ps1", "install.sh", "deploy/bootstrap.py", "scripts/kuyase_probe.py", "requirements.lock.txt", "README.md", "NOTICE.md", "CHANGELOG.md", "docs/TELEGRAM_RELEASE_POST.md", "docs/assets/telegram-main-menu.png"]
+    copies = ["install.cmd", "install.ps1", "install.sh", "deploy/bootstrap.py", "deploy/enable-rust-runtime.py", "scripts/kuyase_probe.py", "requirements.lock.txt", "README.md", "NOTICE.md", "CHANGELOG.md", "docs/TELEGRAM_RELEASE_POST.md", "docs/assets/telegram-main-menu.png"]
     for name in copies:
         target = output / name
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -34,6 +35,16 @@ def main():
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
     shutil.copy2(wheel, output / wheel.name)
+    if args.rust_dir:
+        rust = output / "rust"
+        rust.mkdir(exist_ok=True)
+        for binary in sorted(args.rust_dir.glob("stationbot-*")):
+            shutil.copy2(binary, rust / binary.name)
+        shutil.copy2(root / "rust" / "Cargo.lock", rust / "Cargo.lock")
+        (rust / "SHA256SUMS").write_text(
+            "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in sorted(rust.glob("stationbot-*"))),
+            encoding="utf-8",
+        )
     runtime = output / "runtime"
     runtime.mkdir(exist_ok=True)
     for profile in PROFILES.values():

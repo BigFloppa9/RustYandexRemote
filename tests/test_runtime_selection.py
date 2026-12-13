@@ -1,7 +1,6 @@
 import os
 import stat
 import sys
-from pathlib import Path
 
 from stationbot import supervisor
 
