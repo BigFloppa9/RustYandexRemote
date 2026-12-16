@@ -123,7 +123,7 @@ async def test_restore_then_run_script_uses_restored_source(service):
     data = features.assets.backup()
     features.assets.delete("scripts", "action.sh")
     await features.execute(service.clients["mini"], "restore", [], data)
-    client = SimpleNamespace(owner=AsyncMock(return_value={"exit_code": 0}))
+    client = SimpleNamespace(config=SimpleNamespace(id="mini"), owner=AsyncMock(return_value={"exit_code": 0}))
     await features.execute(client, "run_script", ["action.sh"])
     assert client.owner.call_args.kwargs["json"] == {"name": "action.sh", "source": "printf restored"}
 
