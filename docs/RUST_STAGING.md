@@ -109,3 +109,5 @@ ssh root@10.11.0.209 'pct push 126 /tmp/vrs.sh /tmp/vrs.sh && pct exec 126 -- ba
 
 Success ends with **STAGING_VERIFY_OK** (one Rust poller, doctor 3.2.0, both stations online, volume tunnels respond).
 
+See [RUST_STAGING_UAT.md](RUST_STAGING_UAT.md) for owner Telegram checklist after STAGING_VERIFY_OK.
+
