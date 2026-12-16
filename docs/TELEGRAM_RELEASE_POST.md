@@ -1,16 +1,16 @@
-🚀 **Yandex Station Telegram Control Bot 3.1.0**
+������ **Yandex Station Telegram Control Bot 3.2.0**
 
-Управляйте Яндекс Станциями из Telegram: громкость, подсветка, запись, звуки, интерком и другие функции доступны через кнопки.
+Управление станциями из Telegram на архитектуре LUNA — теперь с полноценными **«Мои функции»** и голосовыми триггерами.
 
-✨ Подсветка теперь доступна и для моделей, у которых LUNA предоставляет только световую зону logo.
-⏱ В ответе на запись показывается фактическая длительность полученного аудио.
-🧪 Проверили основные вызовы на 12 виртуальных профилях КУЯСЭ и опубликовали результаты с ограничениями.
-🛠 Добавили сценарий для повторной проверки в изолированном эмуляторе.
+✨ **Что нового**
+������ Модули из `.sh`: заголовки `# meta` / `# cfg`, конфиг `CFG_*`, карточки в боте, повторная загрузка **сохраняет** настройки.
+������ Голосовые триггеры: «Алиса, …» → совпадение фразы запускает включённый модуль (можно глушить ответ колонки).
+������ Пример: перезагрузка роутера TP-Link — `examples/scripts/router_reboot.sh`.
+������ Rust-рантайм по-прежнему **опционален**; по умолчанию работает Python.
 
-Бот работает на Windows или Linux, LUNA — на колонке. Для установки нужны работающий root ADB и включённый ПК или сервер.
+������ **Windows:** [installer.zip](https://github.com/chelaxian/Yandex-Station-Telegram-Control-Bot/releases/download/v3.2.0/stationbot-3.2.0-installer.zip) → **install.cmd**
+������ **Linux:** [installer.tar.gz](https://github.com/chelaxian/Yandex-Station-Telegram-Control-Bot/releases/download/v3.2.0/stationbot-3.2.0-installer.tar.gz) → `bash ./install.sh`
 
-Квалификация реальных устройств и автоматической установки по-прежнему ограничена Станцией 2, Мини 3 Про и экспериментальной Лайт 2 Plum. Эмуляция не заменяет проверку звука, микрофонов и других функций на реальных колонках.
+������ [Релиз](https://github.com/chelaxian/Yandex-Station-Telegram-Control-Bot/releases/tag/v3.2.0) · [Код](https://github.com/chelaxian/Yandex-Station-Telegram-Control-Bot)
 
-📦 [Код, инструкции и релизы](https://github.com/chelaxian/Yandex-Station-Telegram-Control-Bot)
-
-Основа Bot Control 2.7 — @q_cold_city и @mipight.
+Основа Bot Control 2.7 — @q_cold_city, @mipight. Идеи модулей — сообщество RustYandexRemote.
