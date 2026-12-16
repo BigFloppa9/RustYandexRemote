@@ -111,5 +111,5 @@ Success ends with **STAGING_VERIFY_OK** (one Rust poller, doctor 3.2.0, both sta
 
 See [RUST_STAGING_UAT.md](RUST_STAGING_UAT.md) for owner Telegram checklist after STAGING_VERIFY_OK.
 
-
+If `ssh root@10.11.0.209` fails with **No route to host** or CT 126 is stopped, restore PVE/CT first; local tests and `main` do not replace live `STAGING_VERIFY_OK`.
 
