@@ -69,4 +69,17 @@ ps aux | grep -E 'stationbot-linux-x86_64|stationbot.*run'
 
 Expected poller: `…/rust/stationbot-linux-x86_64 --config …/config.toml run` (supervisor remains Python).
 
+## Telegram polling (Rust)
+
+Rust logs `telegram_poll_failed kind=transport` on transient network/proxy errors, then backs off 1–10s and retries (see `rust/src/bot.rs`). One warning after restarts is normal if the bot keeps running.
+
+Check egress in the container:
+
+```bash
+systemctl is-active yandex-station-bot yandex-bot-http-proxy yandex-bot-tunnel
+journalctl -u yandex-station-bot -n 30 --no-pager | grep -E 'telegram_poll|bot_started'
+```
+
+Manual UX check: open **@yandex_station_alice_bot**, send `/menu`, press a few buttons (status, volume, LED). Replies must be HTML cards with inline buttons, not raw JSON.
+
 **Do not merge to `main` or switch production default without owner approval.**
