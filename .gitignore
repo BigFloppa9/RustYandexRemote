@@ -21,3 +21,4 @@ state/
 *.ogg
 *.mp4
 rust/target/
+rust/test-summary.txt
