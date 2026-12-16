@@ -83,3 +83,17 @@ journalctl -u yandex-station-bot -n 30 --no-pager | grep -E 'telegram_poll|bot_s
 Manual UX check: open **@yandex_station_alice_bot**, send `/menu`, press a few buttons (status, volume, LED). Replies must be HTML cards with inline buttons, not raw JSON.
 
 **Do not merge to `main` or switch production default without owner approval.**
+
+
+## Verification checklist (staging complete, not production cutover)
+
+Run after staging script or deploy/enable-rust-runtime.py:
+
+1. One poller: supervisor + one stationbot-linux-x86_64 run.
+2. doctor: runtime rust, version 3.2.0, stations online.
+3. curl local forwarded /api/volume.
+4. wheel has supervisor bot_command.
+5. pytest + cargo test.
+6. Telegram UX human check.
+
+Production default remains Python until owner approves.
