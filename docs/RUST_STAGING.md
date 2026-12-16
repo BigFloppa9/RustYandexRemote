@@ -113,3 +113,13 @@ See [RUST_STAGING_UAT.md](RUST_STAGING_UAT.md) for owner Telegram checklist afte
 
 If `ssh root@10.11.0.209` fails with **No route to host** or CT 126 is stopped, restore PVE/CT first; local tests and `main` do not replace live `STAGING_VERIFY_OK`.
 
+## After PVE or CT reboot
+
+From WSL on a machine that can SSH to PVE:
+
+```bash
+cd repo && bash scripts/recover-rust-staging-minipc.sh
+```
+
+Then complete [RUST_STAGING_UAT.md](RUST_STAGING_UAT.md) in Telegram.
+
