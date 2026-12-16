@@ -71,7 +71,7 @@ Expected poller: `…/rust/stationbot-linux-x86_64 --config …/config.toml run`
 
 ## Telegram polling (Rust)
 
-Rust logs `telegram_poll_failed kind=transport` on transient network/proxy errors, then backs off 1–10s and retries (see `rust/src/bot.rs`). One warning after restarts is normal if the bot keeps running.
+Rust logs `telegram_poll_failed kind=transport` or `kind=timeout` on transient network/proxy/long-poll timeouts, then backs off 1–10s and retries (see `rust/src/bot.rs`). One warning after restarts is normal if the bot keeps running.
 
 Check egress in the container:
 
@@ -110,4 +110,6 @@ ssh root@10.11.0.209 'pct push 126 /tmp/vrs.sh /tmp/vrs.sh && pct exec 126 -- ba
 Success ends with **STAGING_VERIFY_OK** (one Rust poller, doctor 3.2.0, both stations online, volume tunnels respond).
 
 See [RUST_STAGING_UAT.md](RUST_STAGING_UAT.md) for owner Telegram checklist after STAGING_VERIFY_OK.
+
+
 
