@@ -1,11 +1,72 @@
 # Rust staging (Python default)
 
-Prod: Python. Opt-in: deploy/enable-rust-runtime.py. One poller per token.
+Production stays on **Python** until you explicitly opt in. Only **one Telegram poller** may run per bot token.
 
-Branch: feature/rust-module-parity
-Binary: rust/stationbot-linux-x86_64
+## Branch and binary
 
-Tests: cd rust && cargo test --locked --test modules_support --test bot_flow
+- Branch: `feature/rust-module-parity`
+- Linux x86_64 bundle: `rust/stationbot-linux-x86_64` (musl static build, runs on Debian 12 / glibc 2.36)
+- Build musl release locally:
+  ```bash
+  cd rust
+  export CARGO_TARGET_DIR=/tmp/stationbot-target
+  rustup target add x86_64-unknown-linux-musl
+  cargo build --locked --release --target x86_64-unknown-linux-musl -p stationbot-luna --bin stationbot
+  cp /tmp/stationbot-target/x86_64-unknown-linux-musl/release/stationbot ../rust/stationbot-linux-x86_64
+  ```
 
-Mini-PC: python3 deploy/enable-rust-runtime.py; rollback --disable
-Blocker: SSH minipc:22 refused
+**Do not** ship a binary built only for glibc 2.39+ onto the mini-PC LXC (glibc 2.36); the process will not start.
+
+## Tests
+
+```bash
+cd rust
+cargo test --locked --test modules_support --test bot_flow
+```
+
+## Opt-in on an existing install
+
+1. Copy the musl binary to `<root>/rust/stationbot-linux-x86_64` and `chmod +x`.
+2. Ensure **supervisor** includes `bot_command()` and starts the child with `subprocess.Popen(bot_command(plan, root))`. Older 3.1.0-candidate supervisors always started Python; patch `stationbot/supervisor.py` on the host if needed.
+3. Enable runtime:
+   ```bash
+   python3 deploy/enable-rust-runtime.py --root /path/to/luna-config
+   # or
+   python3 scripts/patch_install_runtime.py /path/to/luna-config
+   ```
+4. Restart the bot service **once** (supervisor reads `installation.json` at start).
+
+Rollback:
+
+```bash
+python3 deploy/enable-rust-runtime.py --root /path/to/luna-config --disable
+# or
+python3 scripts/rollback_install_runtime.py /path/to/luna-config
+systemctl restart yandex-station-bot
+```
+
+## Mini-PC staging (verified 2025-12-16)
+
+| Item | Value |
+|------|--------|
+| PVE host | `root@10.11.0.209` (hostname `pve8`) |
+| LXC | VMID **126**, name `yandex-bot` |
+| Install root | `/opt/yandex-station-bot/luna-config` |
+| Rust binary | `/opt/yandex-station-bot/luna-config/rust/stationbot-linux-x86_64` |
+| Stations | `station2` → `10.11.0.200:5555` port **18200**; `mini3pro` → `10.11.0.46:5555` port **18146** |
+
+SSH alias `minipc` may fail from some clients; use `10.11.0.209` and `pct exec 126 -- …`.
+
+Quick checks inside the container:
+
+```bash
+/opt/yandex-station-bot/luna-config/rust/stationbot-linux-x86_64 \
+  --config /opt/yandex-station-bot/luna-config/config.toml doctor
+curl -sf http://127.0.0.1:18200/api/device
+curl -sf http://127.0.0.1:18146/api/device
+ps aux | grep -E 'stationbot-linux-x86_64|stationbot.*run'
+```
+
+Expected poller: `…/rust/stationbot-linux-x86_64 --config …/config.toml run` (supervisor remains Python).
+
+**Do not merge to `main` or switch production default without owner approval.**
