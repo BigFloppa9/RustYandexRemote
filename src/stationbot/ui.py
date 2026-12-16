@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from .errors import InvalidInput
-from .presentation import card, result_card, safe
+from .presentation import card, module_cfg_lines, module_detail_lines, module_list_lines, result_card, safe
 
 
 @dataclass(frozen=True)
@@ -134,9 +134,46 @@ class Interface:
             row(button("📤 Скачать бэкап", "backup", owner=True), prompt("📥 Восстановить ZIP", "restore", owner=True))
             row(page_button("📦 Сохранённые образы", "firmware"), prompt("➕ Загрузить образ", "firmware", owner=True))
             row(prompt("📥 Импорт бэкапа 2.7", "restore_legacy", owner=True))
+        elif page == "modules":
+            payload = value if isinstance(value, dict) else {}
+            voice_on = bool(payload.get("voice_enabled"))
+            row(button("🔴 Выключить голосовые триггеры" if voice_on else "🟢 Включить голосовые триггеры", "voice_triggers", "off" if voice_on else "on"))
+            for entry in (payload.get("items") or [])[:12]:
+                if isinstance(entry, dict) and entry.get("id"):
+                    label = (entry.get("title") or entry.get("id"))[:34]
+                    row(button(f"▶️ {label}", "module_run", entry["id"], mode="confirm", owner=True), page_button("⚙️", f"module:{entry['id']}"))
+            row(prompt("➕ Добавить функцию", "custom_add", owner=True), prompt("📤 Загрузить скрипт", "upload_script", owner=True))
+            row(button("📝 Пример модуля", "module_example", owner=True), page_button("💻 Терминал", "terminal"))
+        elif page.startswith("module:"):
+            module_id = page.split(":", 1)[1]
+            module = value if isinstance(value, dict) else {}
+            title = module.get("title") or module_id
+            if module.get("enabled"):
+                row(button("🔴 Выключить модуль", "module_enable", module_id, "off", owner=True))
+            else:
+                row(button("🟢 Включить модуль", "module_enable", module_id, "on", owner=True))
+            if module.get("cfg"):
+                row(page_button("🧩 Конфиг модуля", f"module_cfg:{module_id}"))
+            row(button("▶️ Запустить", "module_run", module_id, mode="confirm", owner=True), button("🗑️ Удалить", "module_delete", module_id, mode="confirm", owner=True))
+            row(prompt("🎙️ Слова-триггеры", "module_voice_set", module_id, owner=True), prompt("✏️ Команда", "module_cmd_set", module_id, owner=True))
+            silence = "вкл" if module.get("silence") else "выкл"
+            confirm = "вкл" if module.get("confirm") else "выкл"
+            row(button(f"🔇 Глушение: {silence}", "module_silence_toggle", module_id, owner=True), button(f"❓ Вопрос: {confirm}", "module_confirm_toggle", module_id, owner=True))
+            row(page_button("⬅️ Назад", "modules"), page_button("🏠 В главное меню", "menu"))
+        elif page.startswith("module_cfg:"):
+            module_id = page.split(":", 1)[1]
+            module = value if isinstance(value, dict) else {}
+            cfg = module.get("cfg") or []
+            for idx, item in enumerate(cfg[:10]):
+                key = item.get("key", "?")
+                shown = item.get("shown", "")
+                row(prompt(f"✏️ {key}: {shown}", "module_cfg_set", module_id, str(idx), owner=True))
+            if cfg:
+                row(button("♻️ Сбросить всё", "module_cfg_reset", module_id, mode="confirm", owner=True), page_button("⚙️ К модулю", f"module:{module_id}"))
+            row(page_button("↩️ Назад", f"module:{module_id}"), page_button("🏠 В главное меню", "menu"))
         elif page in {"terminal", "scripts", "custom", "run_script", "shell"}:
             row(prompt("⌨️ Выполнить команду", "shell", owner=True), prompt("📥 Загрузить .sh", "upload_script", owner=True))
-            row(page_button("📜 Скрипты / мои функции", "scripts"))
+            row(page_button("✨ Мои функции", "modules"))
             for entry in (value or [])[:12] if isinstance(value, list) else []:
                 if isinstance(entry, dict) and entry.get("name"):
                     row(button("▶️ " + entry["name"][:35], "run_script", entry["name"], mode="confirm", owner=True))
@@ -173,7 +210,18 @@ class Interface:
             raise Unavailable("Этот раздел пока не поддерживается на Станции Макс.")
         data_pages = {"volume": "volume_get", "soundboard": "sounds", "clock": "clock_get"}
         action = data_pages.get(page, page)
-        if action in {"status", "volume_get", "health", "system", "network", "plugins", "media_get", "sounds", "scripts", "firmware", "clock_get", "microphones", "audio_jobs", "capabilities"}:
+        if page.startswith("module:"):
+            module_id = page.split(":", 1)[1]
+            value = await self.service.run(user, station, "module_get", [module_id], request)
+            text = card("⚙️ " + (value.get("title") or module_id), module_detail_lines(value), self.service.clients[station].config.label)
+        elif page.startswith("module_cfg:"):
+            module_id = page.split(":", 1)[1]
+            value = await self.service.run(user, station, "module_get", [module_id], request)
+            text = card("🧩 Конфиг: " + (value.get("title") or module_id), module_cfg_lines(value), self.service.clients[station].config.label)
+        elif page == "modules":
+            value = await self.service.run(user, station, "modules", [], request)
+            text = card("✨ Мои функции", module_list_lines(value), self.service.clients[station].config.label)
+        elif action in {"status", "volume_get", "health", "system", "network", "plugins", "media_get", "sounds", "scripts", "firmware", "clock_get", "microphones", "audio_jobs", "capabilities", "module_get"}:
             value = await self.service.run(user, station, action, [], request)
             text = result_card(action, value, self.service.clients[station].config.label, self.service.config.timezone)
         else:

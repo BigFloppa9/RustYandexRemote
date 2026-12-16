@@ -802,6 +802,7 @@ impl Luna {
         let device = self.device().await?;
         if !device.features.contains("audio.play.aplay")
             && !device.features.contains("audio.play.mediad")
+            && !device.features.contains("audio.play.android")
         {
             return Err(Error::Capability);
         }

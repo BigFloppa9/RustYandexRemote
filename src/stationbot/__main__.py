@@ -79,6 +79,7 @@ async def serve(config: Config) -> None:
                 logging.getLogger(__name__).warning("Не удалось настроить меню владельца: отправьте боту /start и перезапустите его")
             dispatcher = make_dispatcher(service)
             await service.interactions.restore_themes()
+            await service.interactions.restore_voice_modules()
             timer_task = asyncio.create_task(timer_worker(service, bot), name="durable-timers")
             polling_task = asyncio.create_task(dispatcher.start_polling(
                 bot, allowed_updates=["message", "callback_query"], tasks_concurrency_limit=16),

@@ -45,10 +45,11 @@ class Interactions:
         self.guards: dict[str, Session] = {}
         self.lights: dict[str, Session] = {}
         self.themes: dict[str, Session] = {}
+        self.voice_modules: dict[str, Session] = {}
         self.audio_watchers: set[asyncio.Task] = set()
 
     async def close(self) -> None:
-        tasks = [s.task for s in [*self.calls.values(), *self.guards.values(), *self.lights.values(), *self.themes.values()] if s.task] + list(self.audio_watchers)
+        tasks = [s.task for s in [*self.calls.values(), *self.guards.values(), *self.lights.values(), *self.themes.values(), *self.voice_modules.values()] if s.task] + list(self.audio_watchers)
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
@@ -56,6 +57,7 @@ class Interactions:
         self.guards.clear()
         self.lights.clear()
         self.themes.clear()
+        self.voice_modules.clear()
 
     async def configure_theme(self, user: int, station: str) -> None:
         await self.service.store.require(user, "operator")
@@ -85,6 +87,69 @@ class Interactions:
                     await self.configure_theme(user, station)
                 except BotError as e:
                     logger.warning("theme_not_restored type=%s", type(e).__name__)
+    async def restore_voice_modules(self) -> None:
+        owner = self.service.config.owner_id
+        for station in self.service.clients:
+            if self.service.features.modules().voice_enabled(station):
+                try:
+                    await self.sync_voice_modules(station, user=owner)
+                except BotError as e:
+                    logger.warning("voice_modules_not_restored type=%s", type(e).__name__)
+
+    async def sync_voice_modules(self, station: str, user: int | None = None) -> None:
+        modules = self.service.features.modules()
+        old = self.voice_modules.get(station)
+        if old and old.task:
+            old.task.cancel()
+            await asyncio.gather(old.task, return_exceptions=True)
+            self.voice_modules.pop(station, None)
+        if not modules.voice_enabled(station):
+            return
+        owner = user if user is not None else self.service.config.owner_id
+        session = Session(owner, owner)
+        self.voice_modules[station] = session
+        session.task = asyncio.create_task(self._voice_modules(station, session), name=f"voice-modules-{station}")
+
+    async def _voice_modules(self, station: str, session: Session) -> None:
+        client = self.service.clients[station]
+        modules = self.service.features.modules()
+        try:
+            while True:
+                if station in self.calls:
+                    await asyncio.sleep(0.25)
+                    continue
+                try:
+                    event = await client.json("GET", "alice/command", params={"timeout_ms": 1500}, request_timeout=4)
+                except BotError:
+                    await asyncio.sleep(0.5)
+                    continue
+                raw = event.get("transcript", "")
+                if not raw:
+                    continue
+                text = raw.lower().strip().removeprefix("алиса").strip(" ,.!?;")
+                action = modules.match_voice(station, text)
+                if action is None or action.confirm:
+                    continue
+                if not await self.service.features._module_role_allowed(session.user, action):
+                    continue
+                try:
+                    if action.silence:
+                        try:
+                            await client.stop_audio()
+                        except BotError:
+                            pass
+                    self.service.features._current_user = session.user
+                    async with client.operation_lock:
+                        await self.service.features._run_module(client, action.id)
+                except BotError as e:
+                    logger.warning("voice_module_failed id=%s type=%s", action.id, type(e).__name__)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            logger.warning("voice_modules_stopped type=%s", type(e).__name__)
+        finally:
+            self.voice_modules.pop(station, None)
+
 
     async def _theme(self, station: str, session: Session) -> None:
         client, previous, failures = self.service.clients[station], None, 0

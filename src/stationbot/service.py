@@ -13,8 +13,13 @@ from .interactions import Interactions
 from .luna import Luna
 from .store import Store
 
-READ_ONLY = {"status", "health", "capabilities", "volume_get", "clock_get", "plugins", "media_get"}
-OWNER_ONLY = {"invoke", "shell", "run_script", "custom", "custom_add", "upload_script", "script_delete", "firmware", "backup", "restore", "restore_legacy", "cleanup", "sound_delete", "discover"}
+READ_ONLY = {"status", "health", "capabilities", "volume_get", "clock_get", "plugins", "media_get",
+              "modules", "custom", "scripts", "module_get", "voice_triggers"}
+OWNER_ONLY = {"invoke", "shell", "run_script", "custom_add", "upload_script", "script_delete", "firmware",
+              "backup", "restore", "restore_legacy", "cleanup", "sound_delete", "discover",
+              "module_enable", "module_run", "module_delete", "module_cfg_set", "module_cfg_toggle",
+              "module_cfg_reset", "module_voice_set", "module_cmd_set", "module_silence_toggle",
+              "module_confirm_toggle", "module_example", "voice_triggers"}
 
 
 class Service:
@@ -36,7 +41,7 @@ class Service:
         minimum = "viewer" if action in READ_ONLY else "owner" if action in OWNER_ONLY else "operator"
         await self.store.require(user, minimum)
         now = time.monotonic()
-        navigation = action in READ_ONLY | {"sounds", "scripts", "firmware", "microphones", "audio_jobs", "network", "system", "fastfetch"} and payload is None
+        navigation = action in READ_ONLY | {"sounds", "scripts", "firmware", "microphones", "audio_jobs", "network", "system", "fastfetch", "modules"} and payload is None
         if user in self.active or (not navigation and now - self.last_request.get(user, -1e6) < self.config.rate_seconds):
             raise InvalidInput("Дождитесь завершения предыдущей команды")
         if not navigation:
@@ -50,6 +55,7 @@ class Service:
                 raise InvalidInput("Эта команда уже обработана; повторное выполнение заблокировано")
             client = self.clients[station]
             try:
+                self.features._current_user = user
                 # Serialize physical operations per station, not globally across devices.
                 async with client.operation_lock:
                     # Revocation while queued must take effect before touching the station.
@@ -69,6 +75,7 @@ class Service:
                 raise
         finally:
             self.active.discard(user)
+            self.features._current_user = 0
 
     async def _execute(self, client: Luna, action: str, args: list[str], payload: bytes | None = None) -> Any:
         if client.config.expected_model == "yandexstation_max" and action in {
@@ -159,6 +166,7 @@ HELP = """Yandex Station Telegram Control Bot
 /firmware имя.bin — подпись к образу (.img/.bin), без flash
 /shell команда — терминал владельца
 /upload_script имя.sh — подпись к скрипту
+/modules — мои функции (метаданные и голос)
 /scripts · /run_script имя.sh · /custom имя.sh
 /photo · /video 1–15 · /guard on|off — камера хоста
 /ask текст · /dialogs — локальный помощник и его история

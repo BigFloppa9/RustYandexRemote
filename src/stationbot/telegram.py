@@ -20,7 +20,7 @@ from aiogram.types import (
 
 from .errors import BotError, Forbidden, InvalidInput
 from .legacy_history import read_legacy_history
-from .presentation import card, result_card, safe
+from .presentation import TITLES, card, result_card, safe
 from .service import OWNER_ONLY, Service
 from .ui import PROMPTS, Interface
 
@@ -182,7 +182,9 @@ def make_dispatcher(service: Service) -> Dispatcher:
         if page in {"timers", "history", "dialogs", "legacy_history", "suggestions", "access"}:
             await dispatch_command(message, user, station, page, [], request)
             return
-        if page in {"terminal", "backup", "firmware", "scripts"}:
+        if page == "modules" or page.startswith("module:") or page.startswith("module_cfg:"):
+            await service.store.require(user, "owner")
+        elif page in {"terminal", "backup", "firmware", "scripts"}:
             await service.store.require(user, "owner")
         text, buttons = await ui.panel(user, station, page, request)
         if edit:
@@ -193,7 +195,12 @@ def make_dispatcher(service: Service) -> Dispatcher:
     async def send_result(message: Message, value: Any, action: str, station: str, user: int,
                           requested_seconds: int | None = None) -> None:
         label = service.clients[station].config.label
-        page = {"play": "sounds", "sound_add": "sounds", "sound_delete": "sounds", "tts": "tts", "siren": "siren", "ban": "siren", "theme_test": "theme", "upload_script": "scripts", "restore": "backup", "stop": "tts", "cancel_timer": "timers"}.get(action, action)
+        page_map = {"play": "sounds", "sound_add": "sounds", "sound_delete": "sounds", "tts": "tts", "siren": "siren", "ban": "siren", "theme_test": "theme", "upload_script": "modules", "restore": "backup", "stop": "tts", "cancel_timer": "timers"}
+        page = page_map.get(action, action)
+        if action.startswith("module_") and len(action.split("_")) >= 2 and action != "module_example":
+            args_result = value.get("id") if isinstance(value, dict) else None
+            if args_result:
+                page = "module:" + str(args_result)
         buttons = await ui.keyboard(user, station, page, value)
         if isinstance(value, bytes):
             lines = ["Файл отправлен в этот чат."]
@@ -210,6 +217,8 @@ def make_dispatcher(service: Service) -> Dispatcher:
                 await message.answer_video(BufferedInputFile(value, filename="video.mp4"), caption=caption, parse_mode="HTML", reply_markup=buttons)
             else:
                 await message.answer_document(BufferedInputFile(value, filename="backup.zip" if action == "backup" else "recording.wav"), caption=caption, parse_mode="HTML", reply_markup=buttons)
+        elif action == "module_example" and isinstance(value, bytes):
+            await message.answer_document(BufferedInputFile(value, filename="module-example.sh"), caption=result_card(action, "Пример сохранён в файле module-example.sh", label, service.config.timezone), parse_mode="HTML", reply_markup=await ui.keyboard(user, station, "modules"))
         elif isinstance(value, dict) and value.get("state") in {"queued", "playing"} and "id" in value and station:
             await message.answer(card("🎧 Воспроизведение", ["⏳ Звук передан станции. Сообщу, когда воспроизведение завершится."], label), parse_mode="HTML", reply_markup=await ui.keyboard(user, station, "tts"))
             service.interactions.watch_audio(message, station, value["id"])
@@ -265,7 +274,7 @@ def make_dispatcher(service: Service) -> Dispatcher:
         await dispatch_command(message, user, station, command, args, f"m:{message.chat.id}:{message.message_id}")
 
     async def dispatch_command(message: Message, user: int, station: str, command: str, args: list[str], request: str, edit=False) -> None:
-        sections = {"led": "led", "record": "record", "theme": "theme", "siren": "siren", "timer": "timer", "alarm": "timer", "screen": "clock", "tts": "tts", "shell": "terminal", "ask": "ask"}
+        sections = {"led": "led", "record": "record", "theme": "theme", "siren": "siren", "timer": "timer", "alarm": "timer", "screen": "clock", "tts": "tts", "shell": "terminal", "ask": "ask", "modules": "modules", "custom": "modules", "scripts": "terminal"}
         if not args and command in sections:
             await show_page(message, user, station, sections[command], request, edit=edit)
         elif command in {"start", "menu", "cancel"}:
@@ -400,6 +409,8 @@ def make_dispatcher(service: Service) -> Dispatcher:
             value = await service.run(user, station, action, args, request)
             if command == "theme":
                 await service.interactions.configure_theme(user, station)
+            elif command == "voice_triggers":
+                await service.interactions.sync_voice_modules(station)
             await send_result(message, value, command, station, user,
                               requested_seconds=int(args[0]) if command == "record" else None)
 
@@ -426,7 +437,7 @@ def make_dispatcher(service: Service) -> Dispatcher:
                 await service.store.require(user, "owner")
                 confirm = ui.button(user, station, "✅ Подтвердить", intent.action, *intent.args)
                 rows = [[confirm], *(await ui.keyboard(user, station, "confirm")).inline_keyboard]
-                title = {"run_script": "💻 Запустить скрипт?", "invoke": "📦 Запустить пакет?", "approve": "👥 Подтвердить доступ?", "revoke": "🚫 Отозвать доступ?"}.get(intent.action, "Подтверждение действия")
+                title = {"run_script": "💻 Запустить скрипт?", "invoke": "📦 Запустить пакет?", "approve": "👥 Подтвердить доступ?", "revoke": "🚫 Отозвать доступ?", "module_run": "▶️ Запустить модуль?", "module_delete": "🗑️ Удалить модуль?", "module_cfg_reset": "♻️ Сбросить конфиг модуля?"}.get(intent.action, "Подтверждение действия")
                 await message.answer(card(title, [f"<b>{safe(' '.join(intent.args))}</b>", "Проверьте выбранную станцию и данные перед выполнением."], service.clients[station].config.label), parse_mode="HTML", reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
             else:
                 await dispatch_command(message, user, station, intent.action, list(intent.args), f"c:{query.id}")

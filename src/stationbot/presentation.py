@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any
 from html import escape
 from zoneinfo import ZoneInfo
 
@@ -20,6 +21,8 @@ TITLES = {
     "sound_delete": "🗑 Удаление звука", "script_delete": "🗑 Удаление скрипта", "custom_add": "✨ Функция сохранена",
     "timer": "⏱ Таймер установлен", "alarm": "⏰ Будильник установлен", "cancel_timer": "⏹ Отмена таймера",
     "ask": "💬 Ответ помощника", "suggest": "💡 Предложение", "legacy_history": "🗂 Прежняя история",
+    "modules": "✨ Мои функции", "module_get": "⚙️ Модуль", "module_run": "▶️ Запуск модуля",
+    "module_example": "📝 Пример модуля", "voice_triggers": "🎙 Голосовые триггеры",
 }
 STATES = {"ok": "✅ Готово", "accepted": "⏳ Принято, ожидаем результат", "queued": "⏳ В очереди",
           "playing": "▶️ Воспроизводится", "succeeded": "✅ Завершено", "failed": "❌ Ошибка",
@@ -31,6 +34,63 @@ def safe(value, limit=300):
     text = str(value)
     return escape(text[:limit] + ("…" if len(text) > limit else ""))
 
+
+def _module_title(entry: dict[str, Any]) -> str:
+    title = str(entry.get("title") or entry.get("id") or "Модуль")
+    version = str(entry.get("version") or "").strip()
+    return f"{title} v{version}" if version else title
+
+
+def module_list_lines(value: dict[str, Any]) -> list[str]:
+    voice = "ВКЛЮЧЕНЫ" if value.get("voice_enabled") else "ВЫКЛЮЧЕНЫ"
+    lines = [f"🎙 <b>Голосовые триггеры:</b> {voice}", "", "Модулю можно назначить слово: после «Алиса, …» колонка записывает распознанную фразу, и если она целиком совпала со словом, включённый модуль запускается сам. По умолчанию выключено."]
+    items = value.get("items") or []
+    if not items:
+        lines += ["", "Пользовательских модулей пока нет. Загрузите .sh с метаданными # meta и # cfg."]
+        return lines
+    lines += ["", "<b>Модули</b>"]
+    for entry in items[:15]:
+        status = "🟢" if entry.get("enabled") else "⚪"
+        title = safe(_module_title(entry))
+        words = ", ".join(entry.get("voice") or []) or "—"
+        lines.append(f"{status} <b>{title}</b> · 🎙 {safe(words, 120)}")
+    return lines
+
+
+def module_detail_lines(entry: dict[str, Any]) -> list[str]:
+    status = "🟢 Модуль включён" if entry.get("enabled") else "⚪ Модуль выключен"
+    lines = [status, "", "💻 <b>Команда:</b>", f"<pre>{safe(entry.get('cmd') or '—', 500)}</pre>"]
+    words = ", ".join(entry.get("voice") or []) or "(не заданы)"
+    lines.append(f"🎙 <b>Слова-триггеры:</b> <code>{safe(words, 300)}</code>")
+    lines.append(f"🔇 <b>Глушить колонку при голосовом запуске:</b> {'да (ответ Алисы не прозвучит)' if entry.get('silence') else 'нет'}")
+    lines.append(f"❓ <b>Спрашивать перед запуском кнопкой:</b> {'да' if entry.get('confirm') else 'нет'}")
+    if entry.get("desc"):
+        lines += ["", safe(entry.get("desc"), 400)]
+    cfg = entry.get("cfg") or []
+    if cfg:
+        names = ", ".join(f"<code>{safe(item.get('key'))}</code>" for item in cfg)
+        lines.append(f"🧩 <b>Конфиг:</b> {names}")
+    return lines
+
+
+def module_cfg_lines(entry: dict[str, Any]) -> list[str]:
+    lines = [
+        "Нажмите на параметр, чтобы изменить. Скрипт получает значения переменных <code>CFG_&lt;ИМЯ&gt;</code>; bool приходит как 1 или 0.",
+        "",
+    ]
+    for item in entry.get("cfg") or []:
+        shown = item.get("shown") or "пусто"
+        default = item.get("default") or ""
+        doc = item.get("doc") or item.get("key") or ""
+        lines.append(f"☐ <code>{safe(item.get('key'))}</code> · {safe(doc, 120)}")
+        if shown == "пусто" and default:
+            lines.append(f"Сейчас: <code>{safe(default)}</code> (по умолчанию)")
+        else:
+            lines.append(f"Сейчас: <code>{safe(shown)}</code>")
+        lines.append("")
+    if len(lines) <= 3:
+        lines.append("У этого модуля нет настраиваемых параметров.")
+    return lines
 
 def card(title: str, lines: list[str], station: str | None = None) -> str:
     result = [f"<b>{safe(title)}</b>"]
@@ -65,6 +125,13 @@ def result_card(action: str, value, station: str | None = None, timezone="UTC") 
     lines = []
     if action in {"theme", "theme_flags"} and isinstance(value, str):
         lines = ["✅ Настройки звуковой темы сохранены.", "Выберите тему, прослушайте её или измените переключатели ниже."]
+    elif action == "modules" and isinstance(value, dict):
+        return card(TITLES["modules"], module_list_lines(value), station)
+    elif action in {"module_get", "module_run", "module_enable", "module_cfg_reset", "module_cfg_set", "module_cfg_toggle", "module_voice_set", "module_cmd_set", "module_silence_toggle", "module_confirm_toggle", "voice_triggers"}:
+        if isinstance(value, dict) and action == "module_get":
+            return card("⚙️ " + _module_title(value), module_detail_lines(value), station)
+        if isinstance(value, str):
+            lines = [safe(value, 2000)]
     elif isinstance(value, str):
         lines = [safe(value, 2000)]
     elif action in {"volume", "volume_get"} and isinstance(value, dict):
@@ -165,6 +232,11 @@ def result_card(action: str, value, station: str | None = None, timezone="UTC") 
             lines = ["⏹ Запрос остановки отправлен. Текущий результат доступен в списке воспроизведения."]
         elif action == "cleanup":
             lines = [f"🧹 Удалено временных файлов: <b>{safe(value.get('temporary_files_removed', 0))}</b>", "Ваши звуки, скрипты и настройки сохранены."]
+        elif action == "upload_script" and isinstance(value, dict) and value.get("installed"):
+            lines = ["✅ Скрипт загружен и зарегистрирован как модуль."]
+            if value.get("updated_from"):
+                lines.append(f"Предыдущая версия: <code>{safe(value['updated_from'])}</code>")
+            lines.append(f"ID модуля: <code>{safe(value.get('module_id'))}</code>")
         else:
             lines = ["✅ Запрос обработан."]
     else:
