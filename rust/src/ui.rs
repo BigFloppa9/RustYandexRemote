@@ -2,7 +2,9 @@
 use crate::{
     errors::{BotError, BotResult},
     interactions::Interactions,
-    presentation::{card, result_card, safe},
+    presentation::{
+        card, module_cfg_lines, module_detail_lines, module_list_lines, result_card, safe,
+    },
     service::{Output, Service},
     store::Role,
 };
@@ -232,7 +234,7 @@ impl Kb<'_> {
     }
 }
 
-pub const PROMPTS: [(&str, &str); 19] = [
+pub const PROMPTS: [(&str, &str); 23] = [
     ("volume", "🔉 Отправьте число от 0 до 100."),
     ("led", "🎨 Отправьте цвет в формате #RRGGBB, например #00AAFF."),
     ("clock", "🕒 На какое время установить часы? Например: 12:34."),
@@ -252,6 +254,10 @@ pub const PROMPTS: [(&str, &str); 19] = [
     ("discover", "🔎 Отправьте частную подсеть /24, например 192.168.1.0/24."),
     ("suggest", "💡 Напишите ваше предложение следующим сообщением."),
     ("grant", "👥 Отправьте @username и роль: viewer (просмотр) или operator (управление). Например: @friend operator."),
+    ("custom_add", "✨ Отправьте имя .sh и команду: demo.sh echo hello"),
+    ("module_voice_set", "🎙 Отправьте слова-триггеры через запятую."),
+    ("module_cmd_set", "✏️ Отправьте shell-команду модуля."),
+    ("module_cfg_set", "✏️ Отправьте значение параметра конфига."),
 ];
 
 pub fn prompt_text(action: &str) -> &'static str {
@@ -527,13 +533,121 @@ impl Interface {
                 let row = vec![kb.ask_owner("📥 Импорт бэкапа 2.7", "restore_legacy", &[])];
                 kb.row(row);
             }
+            "modules" => {
+                let payload = value.cloned().unwrap_or_else(|| json!({}));
+                let voice_on = payload.get("voice_enabled").and_then(Value::as_bool) == Some(true);
+                kb.row(vec![kb.own(
+                    if voice_on {
+                        "🔴 Выключить голосовые триггеры"
+                    } else {
+                        "🟢 Включить голосовые триггеры"
+                    },
+                    "voice_triggers",
+                    &[if voice_on { "off" } else { "on" }],
+                )]);
+                if let Some(items) = payload.get("items").and_then(Value::as_array) {
+                    for entry in items.iter().take(12) {
+                        let Some(id) = entry.get("id").and_then(Value::as_str) else {
+                            continue;
+                        };
+                        let title = entry.get("title").and_then(Value::as_str).unwrap_or(id);
+                        let label = clip(title, 34);
+                        kb.row(vec![
+                            kb.confirm(&format!("▶️ {label}"), "module_run", &[id]),
+                            kb.page("⚙️", &format!("module:{id}")),
+                        ]);
+                    }
+                }
+                kb.row(vec![
+                    kb.ask_owner("➕ Добавить функцию", "custom_add", &[]),
+                    kb.ask_owner("📤 Загрузить скрипт", "upload_script", &[]),
+                ]);
+                kb.row(vec![
+                    kb.own("📝 Пример модуля", "module_example", &[]),
+                    kb.page("💻 Терминал", "terminal"),
+                ]);
+            }
+            page if page.starts_with("module:") => {
+                let module_id = page.split(':').nth(1).unwrap_or("");
+                let module = value.cloned().unwrap_or_else(|| json!({}));
+                if module.get("enabled").and_then(Value::as_bool) == Some(true) {
+                    kb.row(vec![kb.own(
+                        "🔴 Выключить модуль",
+                        "module_enable",
+                        &[module_id, "off"],
+                    )]);
+                } else {
+                    kb.row(vec![kb.own(
+                        "🟢 Включить модуль",
+                        "module_enable",
+                        &[module_id, "on"],
+                    )]);
+                }
+                if module.get("cfg").and_then(Value::as_array).is_some_and(|a| !a.is_empty()) {
+                    kb.row(vec![kb.page(
+                        "🧩 Конфиг модуля",
+                        &format!("module_cfg:{module_id}"),
+                    )]);
+                }
+                kb.row(vec![
+                    kb.confirm("▶️ Запустить", "module_run", &[module_id]),
+                    kb.confirm("🗑️ Удалить", "module_delete", &[module_id]),
+                ]);
+                kb.row(vec![
+                    kb.ask_owner("🎙️ Слова-триггеры", "module_voice_set", &[module_id]),
+                    kb.ask_owner("✏️ Команда", "module_cmd_set", &[module_id]),
+                ]);
+                let silence = if module.get("silence").and_then(Value::as_bool) == Some(true) {
+                    "вкл"
+                } else {
+                    "выкл"
+                };
+                let confirm = if module.get("confirm").and_then(Value::as_bool) == Some(true) {
+                    "вкл"
+                } else {
+                    "выкл"
+                };
+                kb.row(vec![
+                    kb.own(&format!("🔇 Глушение: {silence}"), "module_silence_toggle", &[module_id]),
+                    kb.own(&format!("❓ Вопрос: {confirm}"), "module_confirm_toggle", &[module_id]),
+                ]);
+                kb.row(vec![
+                    kb.page("⬅️ Назад", "modules"),
+                    kb.page("🏠 В главное меню", "menu"),
+                ]);
+            }
+            page if page.starts_with("module_cfg:") => {
+                let module_id = page.split(':').nth(1).unwrap_or("");
+                let module = value.cloned().unwrap_or_else(|| json!({}));
+                if let Some(cfg) = module.get("cfg").and_then(Value::as_array) {
+                    for (idx, item) in cfg.iter().enumerate().take(10) {
+                        let key = item.get("key").and_then(Value::as_str).unwrap_or("?");
+                        let shown = item.get("shown").and_then(Value::as_str).unwrap_or("");
+                        kb.row(vec![kb.ask_owner(
+                            &format!("✏️ {key}: {shown}"),
+                            "module_cfg_set",
+                            &[module_id, &idx.to_string()],
+                        )]);
+                    }
+                    if !cfg.is_empty() {
+                        kb.row(vec![
+                            kb.confirm("♻️ Сбросить всё", "module_cfg_reset", &[module_id]),
+                            kb.page("⚙️ К модулю", &format!("module:{module_id}")),
+                        ]);
+                    }
+                }
+                kb.row(vec![
+                    kb.page("↩️ Назад", &format!("module:{module_id}")),
+                    kb.page("🏠 В главное меню", "menu"),
+                ]);
+            }
             "terminal" | "scripts" | "custom" | "run_script" | "shell" => {
                 let row = vec![
                     kb.ask_owner("⌨️ Выполнить команду", "shell", &[]),
                     kb.ask_owner("📥 Загрузить .sh", "upload_script", &[]),
                 ];
                 kb.row(row);
-                let row = vec![kb.page("📜 Скрипты / мои функции", "scripts")];
+                let row = vec![kb.page("✨ Мои функции", "modules")];
                 kb.row(row);
                 for entry in array(value).iter().take(12) {
                     if let Some(name) = name_of(entry) {
@@ -655,6 +769,67 @@ impl Interface {
             "clock" => "clock_get",
             other => other,
         };
+        if page.starts_with("module:") {
+            let module_id = page.split(':').nth(1).unwrap_or("");
+            let Output::Json(value) = svc
+                .run(user, station, "module_get", &[module_id.to_owned()], request, None)
+                .await?
+            else {
+                return Err(BotError::Internal);
+            };
+            let title = value
+                .get("title")
+                .and_then(Value::as_str)
+                .unwrap_or(module_id);
+            let text = card(
+                &format!("⚙️ {title}"),
+                &module_detail_lines(&value),
+                Some(&rt.label),
+            );
+            let rows = self
+                .keyboard(svc, inter, user, station, page, Some(&value))
+                .await?;
+            return Ok((text, rows));
+        }
+        if page.starts_with("module_cfg:") {
+            let module_id = page.split(':').nth(1).unwrap_or("");
+            let Output::Json(value) = svc
+                .run(user, station, "module_get", &[module_id.to_owned()], request, None)
+                .await?
+            else {
+                return Err(BotError::Internal);
+            };
+            let title = value
+                .get("title")
+                .and_then(Value::as_str)
+                .unwrap_or(module_id);
+            let text = card(
+                &format!("🧩 Конфиг: {title}"),
+                &module_cfg_lines(&value),
+                Some(&rt.label),
+            );
+            let rows = self
+                .keyboard(svc, inter, user, station, page, Some(&value))
+                .await?;
+            return Ok((text, rows));
+        }
+        if page == "modules" {
+            let Output::Json(value) = svc
+                .run(user, station, "modules", &[], request, None)
+                .await?
+            else {
+                return Err(BotError::Internal);
+            };
+            let text = card(
+                "✨ Мои функции",
+                &module_list_lines(&value),
+                Some(&rt.label),
+            );
+            let rows = self
+                .keyboard(svc, inter, user, station, page, Some(&value))
+                .await?;
+            return Ok((text, rows));
+        }
         let live = [
             "status",
             "volume_get",
@@ -670,6 +845,7 @@ impl Interface {
             "microphones",
             "audio_jobs",
             "capabilities",
+            "module_get",
         ];
         let (text, value) = if live.contains(&action) {
             let Output::Json(value) = svc.run(user, station, action, &[], request, None).await?
@@ -696,6 +872,7 @@ impl Interface {
                 "timer" => ("⏰ Таймер и будильник", "Выберите быстрый таймер или задайте своё время. По завершении придёт уведомление и прозвучит сигнал."),
                 "backup" => ("📦 Бэкап и образы", "Скачайте резервную копию или восстановите ZIP. Образы сохраняются с контрольной суммой; разделы не прошиваются."),
                 "terminal" => ("💻 Терминал и скрипты", "Выполняйте команды на выбранной станции и запускайте свои .sh-функции. Раздел доступен владельцу."),
+                "modules" => ("✨ Мои функции", "Загружайте .sh-модули, назначайте голосовые триггеры и запускайте свои сценарии."),
                 "camera" => ("📸 Камера и охрана", camera),
                 "ask" => ("💬 Помощник и диалоги", "Задайте вопрос локальному помощнику или откройте историю. Это отдельный помощник бота."),
                 _ => ("📋 Раздел", "Выберите действие кнопками ниже."),

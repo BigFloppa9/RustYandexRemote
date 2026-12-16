@@ -20,3 +20,4 @@ state/
 *.mp3
 *.ogg
 *.mp4
+rust/target/

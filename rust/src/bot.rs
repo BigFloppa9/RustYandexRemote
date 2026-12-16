@@ -169,6 +169,7 @@ impl Bot {
             logging::warn("commands_not_published");
         }
         self.inter.restore_themes().await;
+        self.inter.restore_voice_modules().await;
         let timers = tokio::spawn(self.clone().timer_worker(shutdown.clone()));
         let permits = Arc::new(Semaphore::new(CONCURRENCY));
         let mut offset = 0_i64;
@@ -518,6 +519,9 @@ impl Bot {
                     );
                     let title = match intent.action.as_str() {
                         "run_script" => "💻 Запустить скрипт?",
+                        "module_run" => "▶️ Запустить модуль?",
+                        "module_delete" => "🗑 Удалить модуль?",
+                        "module_cfg_reset" => "♻️ Сбросить конфиг модуля?",
                         "invoke" => "📦 Запустить пакет?",
                         "approve" => "👥 Подтвердить доступ?",
                         "revoke" => "🚫 Отозвать доступ?",
@@ -597,6 +601,12 @@ impl Bot {
             return Box::pin(self.dispatch(m, station, page, &[], request, false)).await;
         }
         if matches!(page, "terminal" | "backup" | "firmware" | "scripts") {
+            self.svc.require(m.user, Role::Owner)?;
+        }
+        if page == "modules"
+            || page.starts_with("module:")
+            || page.starts_with("module_cfg:")
+        {
             self.svc.require(m.user, Role::Owner)?;
         }
         let (text, rows) = self
@@ -702,6 +712,11 @@ impl Bot {
                 ("📦 Бэкап / образы", "backup"),
                 ("💻 Терминал / скрипты", "terminal"),
             ],
+            if user == self.svc.config.bot.owner_id {
+                &[("✨ Мои функции", "modules")]
+            } else {
+                &[] as &[(&str, &str)]
+            },
             &[("📸 Камера / охрана", "camera"), ("💬 Диалоги", "ask")],
             &[("⚙️ Система / сеть", "system")],
         ] {
@@ -890,16 +905,46 @@ impl Bot {
         requested: Option<u64>,
     ) -> BotResult<()> {
         let label = self.label(station);
-        let page = match action {
+        let module_page = value
+            .get("id")
+            .and_then(|v| v.as_str())
+            .filter(|_| {
+                matches!(
+                    action,
+                    "module_get"
+                        | "module_enable"
+                        | "module_run"
+                        | "module_voice_set"
+                        | "module_cmd_set"
+                        | "module_silence_toggle"
+                        | "module_confirm_toggle"
+                        | "module_cfg_set"
+                        | "module_cfg_toggle"
+                        | "module_cfg_reset"
+                )
+            })
+            .map(|id| format!("module:{id}"));
+        let page = module_page.as_deref().unwrap_or_else(|| match action {
             "play" | "sound_add" | "sound_delete" => "sounds",
             "tts" | "stop" => "tts",
             "siren" | "ban" => "siren",
             "theme_test" => "theme",
             "upload_script" => "scripts",
+            "module_get"
+            | "module_enable"
+            | "module_run"
+            | "module_voice_set"
+            | "module_cmd_set"
+            | "module_silence_toggle"
+            | "module_confirm_toggle"
+            | "module_cfg_set"
+            | "module_cfg_toggle"
+            | "module_cfg_reset"
+            | "voice_triggers" => "modules",
             "restore" => "backup",
             "cancel_timer" => "timers",
             other => other,
-        };
+        });
         let rows = self
             .ui
             .keyboard(&self.svc, &self.inter, m.user, station, page, Some(value))
@@ -919,6 +964,7 @@ impl Bot {
                 "photo" => "📸 Снимок готов",
                 "video" => "🎥 Видео готово",
                 "backup" => "📦 Резервная копия готова",
+                "module_example" => "📝 Пример модуля",
                 _ => "🎙 Запись готова",
             };
             let caption = card(title, &lines, Some(&label));
@@ -926,6 +972,7 @@ impl Bot {
                 "photo" => (FileKind::Photo, "photo.jpg"),
                 "video" => (FileKind::Video, "video.mp4"),
                 "backup" => (FileKind::Document, "backup.zip"),
+                "module_example" => (FileKind::Document, "module_example.sh"),
                 _ => (FileKind::Document, "recording.wav"),
             };
             self.tg
@@ -986,6 +1033,7 @@ impl Bot {
             "tts" => Some("tts"),
             "shell" => Some("terminal"),
             "ask" => Some("ask"),
+            "modules" => Some("modules"),
             _ => None,
         };
         if let (true, Some(page)) = (args.is_empty(), section) {
@@ -1194,6 +1242,9 @@ impl Bot {
                     .await?;
                 if command == "theme" {
                     self.inter.configure_theme(user, station).await?;
+                }
+                if command == "voice_triggers" {
+                    self.inter.sync_voice_modules(station, user).await?;
                 }
                 let requested = if command == "record" {
                     args.first().and_then(|a| a.parse().ok())

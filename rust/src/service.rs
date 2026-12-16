@@ -9,6 +9,7 @@ use crate::{
     discovery, display,
     errors::{BotError, BotResult},
     gate::Gate,
+    modules::{module_example, Action, Modules},
     store::{Role, Store, StoreError},
     Luna,
 };
@@ -19,7 +20,7 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-pub const READ_ONLY: [&str; 7] = [
+pub const READ_ONLY: [&str; 12] = [
     "status",
     "health",
     "capabilities",
@@ -27,8 +28,13 @@ pub const READ_ONLY: [&str; 7] = [
     "clock_get",
     "plugins",
     "media_get",
+    "modules",
+    "custom",
+    "scripts",
+    "module_get",
+    "voice_triggers",
 ];
-pub const OWNER_ONLY: [&str; 14] = [
+pub const OWNER_ONLY: [&str; 26] = [
     "invoke",
     "shell",
     "run_script",
@@ -43,10 +49,33 @@ pub const OWNER_ONLY: [&str; 14] = [
     "cleanup",
     "sound_delete",
     "discover",
+    "module_enable",
+    "module_run",
+    "module_delete",
+    "module_cfg_set",
+    "module_cfg_toggle",
+    "module_cfg_reset",
+    "module_voice_set",
+    "module_cmd_set",
+    "module_silence_toggle",
+    "module_confirm_toggle",
+    "module_example",
+    "voice_triggers",
 ];
 const NAVIGATION: [&str; 8] = [
     "sounds",
     "scripts",
+    "firmware",
+    "microphones",
+    "audio_jobs",
+    "network",
+    "system",
+    "fastfetch",
+];
+const NAVIGATION_WITH_MODULES: [&str; 9] = [
+    "sounds",
+    "scripts",
+    "modules",
     "firmware",
     "microphones",
     "audio_jobs",
@@ -112,6 +141,7 @@ pub struct Service {
     pub store: Mutex<Store>,
     pub stations: Vec<Arc<StationRt>>,
     pub assets: Arc<Assets>,
+    pub modules: Modules,
     pub gate: Gate,
     pub started_at: f64,
 }
@@ -160,7 +190,8 @@ impl Service {
             let _ = std::fs::set_permissions(&state, std::fs::Permissions::from_mode(0o700));
         }
         let store = Store::open(&state.join("stationbot.db"), config.bot.owner_id)?;
-        let assets = Assets::new(&state)?;
+        let assets = Arc::new(Assets::new(&state)?);
+        let modules = Modules::new(Arc::clone(&assets));
         let mut stations = Vec::new();
         for item in &config.stations {
             let token = if item.token_env.is_empty() {
@@ -187,10 +218,57 @@ impl Service {
             config,
             store: Mutex::new(store),
             stations,
-            assets: Arc::new(assets),
+            assets,
+            modules,
             gate: Gate::default(),
             started_at: now(),
         })
+    }
+
+    pub fn module_role_allowed(&self, user: i64, action: &Action) -> BotResult<bool> {
+        Ok(match self.role(user)? {
+            Some(Role::Owner) => true,
+            Some(Role::Operator) => action.allow_operator,
+            Some(Role::Viewer) => action.allow_viewer,
+            None => false,
+        })
+    }
+
+    pub fn module_list(&self, station: &str, user: i64) -> BotResult<Value> {
+        let mut items = Vec::new();
+        for entry in self.modules.list_public(station)? {
+            let id = entry
+                .get("id")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            if let Some(action) = self.modules.get(station, id)? {
+                if self.module_role_allowed(user, &action)? {
+                    items.push(entry);
+                }
+            }
+        }
+        Ok(json!({
+            "voice_enabled": self.modules.voice_enabled(station)?,
+            "items": items,
+        }))
+    }
+
+    pub(crate) async fn run_module(&self, rt: &StationRt, action_id: &str) -> BotResult<Value> {
+        let action = self
+            .modules
+            .get(&rt.id, action_id)?
+            .ok_or_else(|| BotError::invalid("Модуль не найден"))?;
+        if !action.enabled {
+            return Err(BotError::invalid("Модуль выключен"));
+        }
+        let source = action.command();
+        let name = action
+            .file
+            .rsplit('/')
+            .next()
+            .filter(|s| !s.is_empty())
+            .unwrap_or("module.sh");
+        Ok(rt.client.run_script(name, &source).await?)
     }
 
     pub fn station(&self, id: &str) -> Option<&Arc<StationRt>> {
@@ -251,7 +329,8 @@ impl Service {
         let minimum = Self::minimum_role(action);
         self.require(user, minimum)?;
         let navigation =
-            payload.is_none() && (READ_ONLY.contains(&action) || NAVIGATION.contains(&action));
+            payload.is_none()
+                && (READ_ONLY.contains(&action) || NAVIGATION_WITH_MODULES.contains(&action));
         let _permit = self
             .gate
             .acquire(
@@ -270,7 +349,7 @@ impl Service {
             let _station_lock = rt.op.lock().await;
             // Revocation while queued must take effect before touching the station.
             self.require(user, minimum)?;
-            self.execute(&rt, action, args, payload).await
+            self.execute(user, &rt, action, args, payload).await
         }
         .await;
         let status = match &result {
@@ -351,6 +430,7 @@ impl Service {
 
     async fn execute(
         &self,
+        user: i64,
         rt: &StationRt,
         action: &str,
         args: &[String],
@@ -471,7 +551,10 @@ impl Service {
                     false,
                 )?))
             }
-            "sounds" | "scripts" | "firmware" if payload.is_none() => {
+            "modules" | "scripts" | "custom" if payload.is_none() => {
+                Ok(Output::Json(self.module_list(&rt.id, user)?))
+            }
+            "sounds" | "firmware" if payload.is_none() => {
                 let items = self.assets.inventory(Some(action))?;
                 Ok(Output::Json(Value::Array(
                     items
@@ -494,6 +577,9 @@ impl Service {
                 let [name] = args else {
                     return Err(BotError::invalid("Укажите имя файла"));
                 };
+                if action == "script_delete" {
+                    self.modules.delete_by_file(&rt.id, name)?;
+                }
                 if action == "script_delete" && rt.allow_owner_tools {
                     let files = client.owner_files().await?;
                     if files.iter().any(|f| {
@@ -623,15 +709,14 @@ impl Service {
                     "Восстановлено файлов: {count}; прежние данные сохранены для отката"
                 ))))
             }
-            "firmware" | "upload_script" => self.upload(rt, action, args, payload).await,
+            "firmware" | "upload_script" => self.upload(user, rt, action, args, payload).await,
             "shell" => Ok(Output::Json(client.shell(&args.join(" ")).await?)),
             "run_script" => {
                 let [name] = args else {
                     return Err(BotError::invalid("/run_script name.sh"));
                 };
                 let name = assets::filename(name)?;
-                let source = String::from_utf8(self.assets.get("scripts", name)?)
-                    .map_err(|_| BotError::invalid("Скрипт должен быть в UTF-8"))?;
+                let source = self.modules.run_source(&rt.id, name)?;
                 Ok(Output::Json(client.run_script(name, &source).await?))
             }
             "system" | "fastfetch" => {
@@ -663,19 +748,157 @@ impl Service {
             "photo" | "video" => self.camera(rt, action, args).await,
             "custom" => match args {
                 [] => {
-                    let items = self.assets.inventory(Some("scripts"))?;
-                    Ok(Output::Json(Value::Array(
-                        items
-                            .into_iter()
-                            .map(|i| json!({"kind": i.kind, "name": i.name, "bytes": i.bytes}))
-                            .collect(),
-                    )))
+                    Ok(Output::Json(self.module_list(&rt.id, user)?))
                 }
-                [_] => Box::pin(self.execute(rt, "run_script", args, None)).await,
+                [_] => Box::pin(self.execute(user, rt, "run_script", args, None)).await,
                 _ => Err(BotError::invalid(
                     "/custom name.sh — пользовательская функция-скрипт",
                 )),
             },
+            "module_get" => {
+                let [id] = args else {
+                    return Err(BotError::invalid("/module ID"));
+                };
+                let action_obj = self
+                    .modules
+                    .get(&rt.id, id)?
+                    .ok_or_else(|| BotError::invalid("Модуль не найден"))?;
+                if !self.module_role_allowed(user, &action_obj)? {
+                    return Err(BotError::forbidden(
+                        "Недостаточно прав для этого модуля",
+                    ));
+                }
+                Ok(Output::Json(action_obj.to_public()))
+            }
+            "voice_triggers" => {
+                if payload.is_none() && args.is_empty() {
+                    return Ok(Output::Json(json!({"enabled": self.modules.voice_enabled(&rt.id)?})));
+                }
+                let [state] = args else {
+                    return Err(BotError::invalid("/voice_triggers on|off"));
+                };
+                if state != "on" && state != "off" {
+                    return Err(BotError::invalid("/voice_triggers on|off"));
+                }
+                self.modules
+                    .set_voice_enabled(&rt.id, state == "on")?;
+                Ok(Output::text(if state == "on" {
+                    "Голосовые триггеры включены"
+                } else {
+                    "Голосовые триггеры выключены"
+                }))
+            }
+            "module_enable" => {
+                let [id, state] = args else {
+                    return Err(BotError::invalid("/module_enable ID on|off"));
+                };
+                if state != "on" && state != "off" {
+                    return Err(BotError::invalid("/module_enable ID on|off"));
+                }
+                let action_obj = self.modules.set_enabled(&rt.id, id, state == "on")?;
+                if !self.module_role_allowed(user, &action_obj)? {
+                    return Err(BotError::forbidden(
+                        "Недостаточно прав для этого модуля",
+                    ));
+                }
+                Ok(Output::Json(action_obj.to_public()))
+            }
+            "module_run" => {
+                let [id] = args else {
+                    return Err(BotError::invalid("/module_run ID"));
+                };
+                let action_obj = self
+                    .modules
+                    .get(&rt.id, id)?
+                    .ok_or_else(|| BotError::invalid("Модуль не найден"))?;
+                if !self.module_role_allowed(user, &action_obj)? {
+                    return Err(BotError::forbidden(
+                        "Недостаточно прав для этого модуля",
+                    ));
+                }
+                Ok(Output::Json(self.run_module(rt, id).await?))
+            }
+            "module_delete" => {
+                let [id] = args else {
+                    return Err(BotError::invalid("/module_delete ID"));
+                };
+                self.modules.delete(&rt.id, id)?;
+                Ok(Output::text("Модуль удалён"))
+            }
+            "module_cfg_set" => {
+                let [id, index] = args else {
+                    return Err(BotError::invalid("/module_cfg_set ID index"));
+                };
+                let Some(index) = digits(index).and_then(|n| usize::try_from(n).ok()) else {
+                    return Err(BotError::invalid("/module_cfg_set ID index"));
+                };
+                let data = payload.ok_or_else(|| BotError::invalid("Отправьте значение параметра"))?;
+                let text = String::from_utf8(data)
+                    .map_err(|_| BotError::invalid("Значение должно быть текстом UTF-8"))?
+                    .trim()
+                    .to_owned();
+                let action_obj = self.modules.cfg_set(&rt.id, id, index, &text)?;
+                Ok(Output::Json(action_obj.to_public()))
+            }
+            "module_cfg_toggle" => {
+                let [id, index] = args else {
+                    return Err(BotError::invalid("/module_cfg_toggle ID index"));
+                };
+                let Some(index) = digits(index).and_then(|n| usize::try_from(n).ok()) else {
+                    return Err(BotError::invalid("/module_cfg_toggle ID index"));
+                };
+                let action_obj = self.modules.cfg_toggle(&rt.id, id, index)?;
+                Ok(Output::Json(action_obj.to_public()))
+            }
+            "module_cfg_reset" => {
+                let [id] = args else {
+                    return Err(BotError::invalid("/module_cfg_reset ID"));
+                };
+                let action_obj = self.modules.cfg_reset(&rt.id, id)?;
+                Ok(Output::Json(action_obj.to_public()))
+            }
+            "module_voice_set" => {
+                let [id] = args else {
+                    return Err(BotError::invalid("/module_voice_set ID"));
+                };
+                let data = payload
+                    .ok_or_else(|| BotError::invalid("Отправьте слова-триггеры через запятую"))?;
+                let text = String::from_utf8(data)
+                    .map_err(|_| BotError::invalid("Триггеры должны быть текстом UTF-8"))?
+                    .trim()
+                    .to_owned();
+                let action_obj = self.modules.set_voice(&rt.id, id, &text)?;
+                Ok(Output::Json(action_obj.to_public()))
+            }
+            "module_cmd_set" => {
+                let [id] = args else {
+                    return Err(BotError::invalid("/module_cmd_set ID"));
+                };
+                let data = payload.ok_or_else(|| BotError::invalid("Отправьте команду модуля"))?;
+                let text = String::from_utf8(data)
+                    .map_err(|_| BotError::invalid("Команда должна быть текстом UTF-8"))?
+                    .trim()
+                    .to_owned();
+                let action_obj = self.modules.set_cmd(&rt.id, id, &text)?;
+                Ok(Output::Json(action_obj.to_public()))
+            }
+            "module_silence_toggle" => {
+                let [id] = args else {
+                    return Err(BotError::invalid("/module_silence_toggle ID"));
+                };
+                Ok(Output::Json(
+                    self.modules.toggle_silence(&rt.id, id)?.to_public(),
+                ))
+            }
+            "module_confirm_toggle" => {
+                let [id] = args else {
+                    return Err(BotError::invalid("/module_confirm_toggle ID"));
+                };
+                Ok(Output::Json(
+                    self.modules.toggle_confirm(&rt.id, id)?.to_public(),
+                ))
+            }
+            "module_example" => Ok(Output::Bytes(module_example().as_bytes().to_vec())),
             "custom_add" => {
                 if args.len() < 2 || !assets::filename(&args[0])?.ends_with(".sh") {
                     return Err(BotError::invalid("/custom_add имя.sh команда"));
@@ -742,6 +965,7 @@ impl Service {
 
     async fn upload(
         &self,
+        user: i64,
         rt: &StationRt,
         action: &str,
         args: &[String],
@@ -777,6 +1001,19 @@ impl Service {
         // Stage to the owner directory first; a failure must not report upload success.
         let result = rt.client.owner_upload(kind, name, data.clone()).await?;
         self.assets.put(kind, name, &data, true)?;
+        if kind == "scripts" {
+            let source = String::from_utf8(data)
+                .map_err(|_| BotError::invalid("Скрипт должен быть в UTF-8"))?;
+            let installed = self
+                .modules
+                .install_from_upload(&rt.id, name, &source, None)?;
+            return Ok(Output::Json(json!({
+                "luna": result,
+                "installed": true,
+                "module_id": installed.id,
+                "updated_from": installed.updated_from,
+            })));
+        }
         Ok(Output::Json(result))
     }
 

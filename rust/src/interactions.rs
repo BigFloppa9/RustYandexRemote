@@ -120,6 +120,7 @@ pub struct Interactions {
     guards: Sessions,
     lights: Sessions,
     themes: Sessions,
+    voice_modules: Sessions,
     watchers: Mutex<Vec<JoinHandle<()>>>,
 }
 
@@ -132,6 +133,7 @@ impl Interactions {
             guards: Mutex::default(),
             lights: Mutex::default(),
             themes: Mutex::default(),
+            voice_modules: Mutex::default(),
             watchers: Mutex::default(),
         })
     }
@@ -148,6 +150,9 @@ impl Interactions {
         let mut sessions = Vec::new();
         for map in [&self.calls, &self.guards, &self.lights, &self.themes] {
             sessions.extend(lock(map).drain().map(|(_, s)| s));
+        }
+        for (_, session) in lock(&self.voice_modules).drain() {
+            sessions.push(session);
         }
         for session in sessions {
             session.stop().await;
@@ -231,6 +236,82 @@ impl Interactions {
                 if self.configure_theme(user, &rt.id).await.is_err() {
                     logging::warn("theme_not_restored");
                 }
+            }
+        }
+    }
+
+    pub async fn restore_voice_modules(self: &Arc<Self>) {
+        let owner = self.svc.config.bot.owner_id;
+        for rt in &self.svc.stations {
+            if self.svc.modules.voice_enabled(&rt.id).unwrap_or(false) {
+                if let Err(err) = self.sync_voice_modules(&rt.id, owner).await {
+                    logging::warn(&format!("voice_modules_not_restored type={}", err));
+                }
+            }
+        }
+    }
+
+    pub async fn sync_voice_modules(self: &Arc<Self>, station: &str, user: i64) -> BotResult<()> {
+        let old = lock(&self.voice_modules).remove(station);
+        if let Some(old) = old {
+            old.stop().await;
+        }
+        if !self.svc.modules.voice_enabled(station)? {
+            return Ok(());
+        }
+        let session = Session::new(user, user);
+        lock(&self.voice_modules).insert(station.to_owned(), session.clone());
+        let this = self.clone();
+        let station_id = station.to_owned();
+        let task_session = session.clone();
+        *lock(&session.handle) = Some(tokio::spawn(async move {
+            this.voice_modules_task(&station_id, task_session).await;
+        }));
+        Ok(())
+    }
+
+    async fn voice_modules_task(self: Arc<Self>, station: &str, session: Arc<Session>) {
+        let outcome = self.voice_modules_loop(station, &session).await;
+        if outcome.is_err() {
+            logging::warn("voice_modules_stopped");
+        }
+        let mut voice = lock(&self.voice_modules);
+        if voice.get(station).is_some_and(|s| Arc::ptr_eq(s, &session)) {
+            voice.remove(station);
+        }
+    }
+
+    async fn voice_modules_loop(&self, station: &str, session: &Session) -> BotResult<()> {
+        let rt = self.rt(station)?;
+        loop {
+            if self.has_call(station) {
+                tokio::time::sleep(Duration::from_millis(250)).await;
+                continue;
+            }
+            match rt.client.alice_command().await {
+                Ok(event) => {
+                    let text = phrase(&event);
+                    if text.is_empty() {
+                        continue;
+                    }
+                    let action = self
+                        .svc
+                        .modules
+                        .match_voice(station, &text)?
+                        .filter(|a| !a.confirm);
+                    let Some(action) = action else { continue };
+                    if !self.svc.module_role_allowed(session.user, &action)? {
+                        continue;
+                    }
+                    if action.silence {
+                        let _ = rt.client.stop_audio().await;
+                    }
+                    let _lock = rt.op.lock().await;
+                    if let Err(err) = self.svc.run_module(&rt, &action.id).await {
+                        logging::warn(&format!("voice_module_failed id={} type={}", action.id, err));
+                    }
+                }
+                Err(_) => tokio::time::sleep(Duration::from_millis(500)).await,
             }
         }
     }

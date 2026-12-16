@@ -91,6 +91,11 @@ fn title_of(action: &str) -> Option<&'static str> {
         "sounds" => "🎛 Саундборд",
         "scripts" => "💻 Скрипты",
         "custom" => "✨ Мои функции",
+        "modules" => "✨ Мои функции",
+        "module_get" => "⚙️ Модуль",
+        "module_run" => "▶️ Запуск модуля",
+        "module_example" => "📝 Пример модуля",
+        "voice_triggers" => "🎙 Голосовые триггеры",
         "firmware" => "📦 Образы",
         "history" => "📜 История действий",
         "dialogs" => "💬 Диалоги",
@@ -160,6 +165,164 @@ fn number_text(value: &Value) -> String {
     }
 }
 
+fn module_title(entry: &Value) -> String {
+    let title = entry
+        .get("title")
+        .and_then(Value::as_str)
+        .or_else(|| entry.get("id").and_then(Value::as_str))
+        .unwrap_or("Модуль");
+    let version = entry
+        .get("version")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim();
+    if version.is_empty() {
+        title.into()
+    } else {
+        format!("{title} v{version}")
+    }
+}
+
+pub fn module_list_lines(value: &Value) -> Vec<String> {
+    let voice = if value.get("voice_enabled").and_then(Value::as_bool) == Some(true) {
+        "ВКЛЮЧЕНЫ"
+    } else {
+        "ВЫКЛЮЧЕНЫ"
+    };
+    let mut lines = vec![
+        format!("🎙 <b>Голосовые триггеры:</b> {voice}"),
+        String::new(),
+        "Модулю можно назначить слово: после «Алиса, …» колонка записывает распознанную фразу, и если она целиком совпала со словом, включённый модуль запускается сам. По умолчанию выключено.".into(),
+    ];
+    let items = value
+        .get("items")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    if items.is_empty() {
+        lines.push(String::new());
+        lines.push("Пользовательских модулей пока нет. Загрузите .sh с метаданными # meta и # cfg.".into());
+        return lines;
+    }
+    lines.push(String::new());
+    lines.push("<b>Модули</b>".into());
+    for entry in items.into_iter().take(15) {
+        let status = if entry.get("enabled").and_then(Value::as_bool) == Some(true) {
+            "🟢"
+        } else {
+            "⚪"
+        };
+        let title = safe(&module_title(&entry), 300);
+        let words = entry
+            .get("voice")
+            .and_then(Value::as_array)
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(Value::as_str)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            })
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "—".into());
+        lines.push(format!("{status} <b>{title}</b> · 🎙 {}", safe(&words, 120)));
+    }
+    lines
+}
+
+pub fn module_detail_lines(entry: &Value) -> Vec<String> {
+    let status = if entry.get("enabled").and_then(Value::as_bool) == Some(true) {
+        "🟢 Модуль включён"
+    } else {
+        "⚪ Модуль выключен"
+    };
+    let mut lines = vec![
+        status.into(),
+        String::new(),
+        "💻 <b>Команда:</b>".into(),
+        format!(
+            "<pre>{}</pre>",
+            safe(entry.get("cmd").map(text_of).unwrap_or_else(|| "—".into()).as_str(), 500)
+        ),
+    ];
+    let words = entry
+        .get("voice")
+        .and_then(Value::as_array)
+        .map(|arr| {
+            arr.iter()
+                .filter_map(Value::as_str)
+                .collect::<Vec<_>>()
+                .join(", ")
+        })
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "(не заданы)".into());
+    lines.push(format!("🎙 <b>Слова-триггеры:</b> <code>{}</code>", safe(&words, 300)));
+    let silence = entry.get("silence").and_then(Value::as_bool) == Some(true);
+    lines.push(format!(
+        "🔇 <b>Глушить колонку при голосовом запуске:</b> {}",
+        if silence {
+            "да (ответ Алисы не прозвучит)"
+        } else {
+            "нет"
+        }
+    ));
+    let confirm = entry.get("confirm").and_then(Value::as_bool) == Some(true);
+    lines.push(format!(
+        "❓ <b>Спрашивать перед запуском кнопкой:</b> {}",
+        if confirm { "да" } else { "нет" }
+    ));
+    if let Some(desc) = entry.get("desc").and_then(Value::as_str).filter(|s| !s.is_empty()) {
+        lines.push(String::new());
+        lines.push(safe(desc, 400));
+    }
+    if let Some(cfg) = entry.get("cfg").and_then(Value::as_array).filter(|a| !a.is_empty()) {
+        let names = cfg
+            .iter()
+            .filter_map(|item| item.get("key").and_then(Value::as_str))
+            .map(|k| format!("<code>{}</code>", safe(k, 80)))
+            .collect::<Vec<_>>()
+            .join(", ");
+        lines.push(format!("🧩 <b>Конфиг:</b> {names}"));
+    }
+    lines
+}
+
+pub fn module_cfg_lines(entry: &Value) -> Vec<String> {
+    let mut lines = vec![
+        "Нажмите на параметр, чтобы изменить. Скрипт получает значения переменных <code>CFG_&lt;ИМЯ&gt;</code>; bool приходит как 1 или 0.".into(),
+        String::new(),
+    ];
+    let cfg = entry
+        .get("cfg")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    for item in cfg {
+        let key = item.get("key").and_then(Value::as_str).unwrap_or("?");
+        let shown = item
+            .get("shown")
+            .and_then(Value::as_str)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("пусто");
+        let default = item.get("default").and_then(Value::as_str).unwrap_or("");
+        let doc = item
+            .get("doc")
+            .and_then(Value::as_str)
+            .or_else(|| item.get("key").and_then(Value::as_str))
+            .unwrap_or("?");
+        lines.push(format!("☐ <code>{}</code> · {}", safe(key, 80), safe(doc, 120)));
+        if shown == "пусто" && !default.is_empty() {
+            lines.push(format!("Сейчас: <code>{}</code> (по умолчанию)", safe(default, 120)));
+        } else {
+            lines.push(format!("Сейчас: <code>{}</code>", safe(shown, 120)));
+        }
+        lines.push(String::new());
+    }
+    if lines.len() <= 3 {
+        lines.push("У этого модуля нет настраиваемых параметров.".into());
+    }
+    lines
+}
+
 pub fn result_card(action: &str, value: &Value, station: Option<&str>, timezone: &str) -> String {
     let title = title_of(action).unwrap_or("✅ Результат действия");
     let mut lines: Vec<String> = Vec::new();
@@ -169,6 +332,54 @@ pub fn result_card(action: &str, value: &Value, station: Option<&str>, timezone:
                 "✅ Настройки звуковой темы сохранены.".into(),
                 "Выберите тему, прослушайте её или измените переключатели ниже.".into(),
             ];
+        }
+        Value::Object(_) if action == "modules" => {
+            return card(
+                title_of(action).unwrap_or("✨ Мои функции"),
+                &module_list_lines(value),
+                station,
+            );
+        }
+        Value::Object(_) if action == "module_get" => {
+            return card(
+                &format!("⚙️ {}", module_title(value)),
+                &module_detail_lines(value),
+                station,
+            );
+        }
+        Value::String(text) if matches!(
+            action,
+            "module_run"
+                | "module_enable"
+                | "module_cfg_reset"
+                | "module_cfg_set"
+                | "module_cfg_toggle"
+                | "module_voice_set"
+                | "module_cmd_set"
+                | "module_silence_toggle"
+                | "module_confirm_toggle"
+                | "voice_triggers"
+                | "module_delete"
+        ) => {
+            lines = vec![safe(text, 2000)];
+        }
+        Value::Object(_) if matches!(
+            action,
+            "module_run"
+                | "module_enable"
+                | "module_cfg_reset"
+                | "module_cfg_set"
+                | "module_cfg_toggle"
+                | "module_voice_set"
+                | "module_cmd_set"
+                | "module_silence_toggle"
+                | "module_confirm_toggle"
+        ) => {
+            return card(
+                &format!("⚙️ {}", module_title(value)),
+                &module_detail_lines(value),
+                station,
+            );
         }
         Value::String(text) => lines = vec![safe(text, 2000)],
         Value::Object(map) if matches!(action, "volume" | "volume_get") => {
@@ -562,6 +773,16 @@ pub fn result_card(action: &str, value: &Value, station: Option<&str>, timezone:
                     ),
                     "Ваши звуки, скрипты и настройки сохранены.".into(),
                 ];
+            } else if action == "upload_script"
+                && map.get("installed").and_then(Value::as_bool) == Some(true)
+            {
+                lines = vec!["✅ Скрипт загружен и зарегистрирован как модуль.".into()];
+                if let Some(v) = map.get("updated_from").and_then(Value::as_str) {
+                    lines.push(format!("Предыдущая версия: <code>{}</code>", safe(v, 120)));
+                }
+                if let Some(v) = map.get("module_id").and_then(Value::as_str) {
+                    lines.push(format!("ID модуля: <code>{}</code>", safe(v, 120)));
+                }
             } else {
                 lines = vec!["✅ Запрос обработан.".into()];
             }

@@ -13,6 +13,8 @@ pub mod instance;
 pub mod interactions;
 pub mod legacy_history;
 pub mod logging;
+pub mod modmeta;
+pub mod modules;
 pub mod presentation;
 pub mod service;
 pub mod store;
