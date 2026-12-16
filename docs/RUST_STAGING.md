@@ -4,7 +4,7 @@ Production stays on **Python** until you explicitly opt in. Only **one Telegram 
 
 ## Branch and binary
 
-- Branch: `feature/rust-module-parity`
+- Branch: main (Rust parity merged; release **v3.2.0**; production default remains **Python**)
 - Linux x86_64 bundle: `rust/stationbot-linux-x86_64` (musl static build, runs on Debian 12 / glibc 2.36)
 - Build musl release locally:
   ```bash
