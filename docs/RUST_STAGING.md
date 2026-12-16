@@ -97,3 +97,15 @@ Run after staging script or deploy/enable-rust-runtime.py:
 6. Telegram UX human check.
 
 Production default remains Python until owner approves.
+## Mini-PC auto-check
+
+From a machine with SSH to PVE:
+
+```bash
+cd repo && sed -i 's/\r$//' scripts/verify-rust-staging.sh
+scp scripts/verify-rust-staging.sh root@10.11.0.209:/tmp/vrs.sh
+ssh root@10.11.0.209 'pct push 126 /tmp/vrs.sh /tmp/vrs.sh && pct exec 126 -- bash /tmp/vrs.sh'
+```
+
+Success ends with **STAGING_VERIFY_OK** (one Rust poller, doctor 3.2.0, both stations online, volume tunnels respond).
+
