@@ -1,14 +1,15 @@
 """Rebuild synthetic Python Store v1 fixture; contains no real users or tokens."""
 import asyncio
+import sqlite3
+import tempfile
 from pathlib import Path
 
 from stationbot.store import Store
 
 
 async def main():
-    path = Path(__file__).with_name("python_v1.sqlite")
-    if path.exists():
-        path.unlink()
+    temporary = tempfile.TemporaryDirectory()
+    path = Path(temporary.name) / "fixture.sqlite"
     store = Store(path, 123456)
     await store.open()
     try:
@@ -24,6 +25,10 @@ async def main():
                           ("fixture1", 200001, 200001, "living_room", 2000000000.0, "pending"))
     finally:
         await store.close()
+    with sqlite3.connect(path) as db:
+        dump = "\n".join(db.iterdump()) + "\n"
+    Path(__file__).with_name("python_v1.sql").write_text(dump, encoding="utf-8")
+    temporary.cleanup()
 
 
 if __name__ == "__main__":

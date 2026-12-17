@@ -122,7 +122,9 @@ fn timers_are_dispatched_once_and_recovered_as_unknown_after_restart() {
 fn opens_python_generated_fixture_and_preserves_identity_and_selection() {
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("copy.sqlite");
-    std::fs::write(&path, include_bytes!("fixtures/python_v1.sqlite")).unwrap();
+    let db = Connection::open(&path).unwrap();
+    db.execute_batch(include_str!("fixtures/python_v1.sql")).unwrap();
+    drop(db);
     let store = Store::open(&path, 123456).unwrap();
     assert_eq!(store.role(200001).unwrap(), Some(Role::Operator));
     assert_eq!(store.selected(200001, "default").unwrap(), "living_room");
