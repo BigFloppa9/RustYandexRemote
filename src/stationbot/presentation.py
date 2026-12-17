@@ -2,8 +2,8 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
 from html import escape
+from typing import Any
 from zoneinfo import ZoneInfo
 
 TITLES = {

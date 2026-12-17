@@ -1,4 +1,4 @@
-from stationbot.modmeta import parse, parse_words, CfgKind
+from stationbot.modmeta import CfgKind, parse, parse_words
 
 
 def test_parse_meta_and_cfg():

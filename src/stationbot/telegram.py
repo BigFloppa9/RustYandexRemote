@@ -20,7 +20,7 @@ from aiogram.types import (
 
 from .errors import BotError, Forbidden, InvalidInput
 from .legacy_history import read_legacy_history
-from .presentation import TITLES, card, result_card, safe
+from .presentation import card, result_card, safe
 from .service import OWNER_ONLY, Service
 from .ui import PROMPTS, Interface
 

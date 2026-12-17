@@ -3,12 +3,13 @@ from __future__ import annotations
 
 import json
 import secrets
-from dataclasses import dataclass, field
+from dataclasses import dataclass
+from dataclasses import field as dataclass_field
 from typing import Any
 
 from .assets import Assets
 from .errors import InvalidInput
-from .modmeta import CfgField, ModMeta, bool_val, parse, parse_bool, parse_words
+from .modmeta import CfgField, bool_val, parse, parse_words
 
 REBOOT_ID = "act_reboot"
 CUSTOM_SCRIPT_ROOT = "/bkupgrade/data/opt/custom_scripts"
@@ -18,7 +19,7 @@ def _sh_quote(value: str) -> str:
     return "'" + value.replace("'", "'\''") + "'"
 
 
-def reboot_action() -> "Action":
+def reboot_action() -> Action:
     return Action(
         id=REBOOT_ID,
         title="Reboot",
@@ -54,14 +55,14 @@ class Action:
     title: str
     cmd: str
     desc: str = ""
-    voice: list[str] = field(default_factory=list)
+    voice: list[str] = dataclass_field(default_factory=list)
     silence: bool = False
     confirm: bool = False
     enabled: bool = True
     file: str = ""
     version: str = ""
     author: str = ""
-    cfg: list[CfgField] = field(default_factory=list)
+    cfg: list[CfgField] = dataclass_field(default_factory=list)
     allow_viewer: bool = True
     allow_operator: bool = True
 

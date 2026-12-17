@@ -9,7 +9,14 @@ from dataclasses import dataclass
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from .errors import InvalidInput
-from .presentation import card, module_cfg_lines, module_detail_lines, module_list_lines, result_card, safe
+from .presentation import (
+    card,
+    module_cfg_lines,
+    module_detail_lines,
+    module_list_lines,
+    result_card,
+    safe,
+)
 
 
 @dataclass(frozen=True)
@@ -147,7 +154,6 @@ class Interface:
         elif page.startswith("module:"):
             module_id = page.split(":", 1)[1]
             module = value if isinstance(value, dict) else {}
-            title = module.get("title") or module_id
             if module.get("enabled"):
                 row(button("🔴 Выключить модуль", "module_enable", module_id, "off", owner=True))
             else:

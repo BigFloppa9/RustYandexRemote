@@ -15,7 +15,7 @@ class CfgKind(str, Enum):
     SECRET = "secret"
 
     @classmethod
-    def from_key(cls, value: str) -> "CfgKind":
+    def from_key(cls, value: str) -> CfgKind:
         key = (value or "").strip().lower()
         if key in {"bool", "boolean"}:
             return cls.BOOL
