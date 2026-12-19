@@ -280,3 +280,45 @@ fn live_station_read_only_smoke() {
         f.stop().await;
     });
 }
+
+
+#[test]
+fn module_run_permission_is_enforced_per_role_end_to_end() {
+    run(async {
+        let f = Fixture::start().await;
+        let src = "#!/bin/sh\n# meta name: Demo\necho ok\n";
+        let id = f.service.modules.install_from_upload("test", "demo.sh", src, None).unwrap().id;
+        // Invite user 7 as operator and approve.
+        f.push(message(1, 1, 90, "/grant @user7 operator"));
+        assert!(f.saw("Приглашение создано").await, "{:?}", f.sent());
+        f.push(message(2, 7, 91, "/start"));
+        assert!(f.saw("Заявк").await, "{:?}", f.sent());
+        tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+        f.push(message(3, 1, 92, "/approve 7"));
+        assert!(wait_for(|| f.service.db(|s| s.role(7)).ok().flatten().is_some()).await);
+        tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+
+        // Denied by default.
+        f.push(message(4, 7, 93, &format!("/module_run {id}")));
+        assert!(f.saw("не разрешён").await, "{:?}", f.sent());
+        assert!(f.luna.matching("scripts/run").is_empty());
+
+        // A non-owner cannot grant themselves the permission.
+        tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+        f.push(message(5, 7, 94, &format!("/module_perm_toggle {id} operator")));
+        tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+        assert!(!f.service.modules.get("test", &id).unwrap().unwrap().run_operator);
+
+        // Owner enables operator run; the operator can now run it.
+        f.push(message(6, 1, 95, &format!("/module_perm_toggle {id} operator")));
+        assert!(wait_for(|| f.service.modules.get("test", &id).unwrap().unwrap().run_operator).await);
+        tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+        f.push(message(7, 7, 96, &format!("/module_run {id}")));
+        // The permission gate passes; the mock station has no owner tools, so execution stops there.
+        assert!(f.saw("не объявляет нужную возможность").await, "{:?}", f.sent());
+        let denied = f.sent().iter().filter(|m| m.contains("не разрешён")).count();
+        assert_eq!(denied, 1, "{:?}", f.sent());
+        f.stop().await;
+    });
+}
+
