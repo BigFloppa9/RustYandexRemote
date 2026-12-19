@@ -65,6 +65,8 @@ class Action:
     cfg: list[CfgField] = dataclass_field(default_factory=list)
     allow_viewer: bool = True
     allow_operator: bool = True
+    run_viewer: bool = False
+    run_operator: bool = False
 
     def command(self) -> str:
         if not self.cfg:
@@ -85,6 +87,8 @@ class Action:
             "enabled": self.enabled,
             "file": self.file,
             "cmd": self.cmd,
+            "run_viewer": self.run_viewer,
+            "run_operator": self.run_operator,
             "cfg": [{"key": f.key, "kind": f.kind.value, "default": f.default, "doc": f.doc, "shown": f.shown()} for f in self.cfg],
         }
 
@@ -143,6 +147,8 @@ class Modules:
                     cfg=cfg,
                     allow_viewer=bool(item.get("allow_viewer", True)),
                     allow_operator=bool(item.get("allow_operator", True)),
+                    run_viewer=bool(item.get("run_viewer", False)),
+                    run_operator=bool(item.get("run_operator", False)),
                 )
             )
         if not any(a.id == REBOOT_ID for a in out):
@@ -160,6 +166,8 @@ class Modules:
                 "enabled": item.enabled,
                 "allow_viewer": item.allow_viewer,
                 "allow_operator": item.allow_operator,
+                "run_viewer": item.run_viewer,
+                "run_operator": item.run_operator,
             }
             if item.voice:
                 row["voice"] = item.voice
@@ -183,6 +191,18 @@ class Modules:
 
     def get(self, station_id: str, action_id: str) -> Action | None:
         return next((a for a in self.load(station_id) if a.id == action_id), None)
+
+    def toggle_run(self, station_id: str, action_id: str, role: str) -> Action:
+        if role not in {"viewer", "operator"}:
+            raise InvalidInput("Роль: viewer или operator")
+        items = self.load(station_id)
+        action = next((a for a in items if a.id == action_id), None)
+        if action is None:
+            raise InvalidInput("Модуль не найден")
+        attr = f"run_{role}"
+        setattr(action, attr, not getattr(action, attr))
+        self.save(station_id, items)
+        return action
 
     def voice_enabled(self, station_id: str) -> bool:
         try:
@@ -220,6 +240,8 @@ class Modules:
                 "confirm": existing.confirm,
                 "allow_viewer": existing.allow_viewer,
                 "allow_operator": existing.allow_operator,
+                "run_viewer": existing.run_viewer,
+                "run_operator": existing.run_operator,
                 "cfg_values": {f.key: f.value for f in existing.cfg},
             }
             action = existing
@@ -246,6 +268,10 @@ class Modules:
             action.allow_viewer = preserved["allow_viewer"]
         if "allow_operator" in preserved:
             action.allow_operator = preserved["allow_operator"]
+        if "run_viewer" in preserved:
+            action.run_viewer = preserved["run_viewer"]
+        if "run_operator" in preserved:
+            action.run_operator = preserved["run_operator"]
         merged: list[CfgField] = []
         old_values = preserved.get("cfg_values", {})
         for field in meta.cfg:

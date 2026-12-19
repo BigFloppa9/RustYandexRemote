@@ -434,7 +434,7 @@ def make_dispatcher(service: Service) -> Dispatcher:
                 ui.prompt(intent)
                 await message.answer(card("✍️ Жду ваше сообщение", [safe(PROMPTS.get(intent.action, "Отправьте значение следующим сообщением.")), "", "Отмена: /cancel или кнопка ниже."], service.clients[station].config.label), parse_mode="HTML", reply_markup=await ui.keyboard(user, station, "input"))
             elif intent.mode == "confirm":
-                await service.store.require(user, "owner")
+                await service.store.require(user, "viewer" if intent.action == "module_run" else "owner")
                 confirm = ui.button(user, station, "✅ Подтвердить", intent.action, *intent.args)
                 rows = [[confirm], *(await ui.keyboard(user, station, "confirm")).inline_keyboard]
                 title = {"run_script": "💻 Запустить скрипт?", "invoke": "📦 Запустить пакет?", "approve": "👥 Подтвердить доступ?", "revoke": "🚫 Отозвать доступ?", "module_run": "▶️ Запустить модуль?", "module_delete": "🗑️ Удалить модуль?", "module_cfg_reset": "♻️ Сбросить конфиг модуля?"}.get(intent.action, "Подтверждение действия")

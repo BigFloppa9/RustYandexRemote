@@ -46,11 +46,22 @@ class Features:
             return action.allow_viewer
         return False
 
+    async def _module_run_allowed(self, user: int, action) -> bool:
+        role = await self.store.role(user)
+        if role == "owner":
+            return True
+        if role == "operator":
+            return action.allow_operator and action.run_operator
+        if role == "viewer":
+            return action.allow_viewer and action.run_viewer
+        return False
+
     async def module_list(self, client: Luna, user: int) -> dict[str, Any]:
         items = []
         for entry in self._modules.list_public(client.config.id):
             action = self._modules.get(client.config.id, entry["id"])
             if action and await self._module_role_allowed(user, action):
+                entry["can_run"] = await self._module_run_allowed(user, action)
                 items.append(entry)
         return {"voice_enabled": self._modules.voice_enabled(client.config.id), "items": items}
 
@@ -188,9 +199,14 @@ class Features:
             action_obj = self._modules.get(client.config.id, args[0])
             if action_obj is None:
                 raise InvalidInput("Модуль не найден")
-            if not await self._module_role_allowed(user, action_obj):
-                raise Forbidden("Недостаточно прав для этого модуля")
+            if not await self._module_run_allowed(user, action_obj):
+                raise Forbidden("Запуск этого модуля вам не разрешён")
             return await self._run_module(client, args[0])
+        if action == "module_perm_toggle":
+            if len(args) != 2:
+                raise InvalidInput("/module_perm_toggle ID viewer|operator")
+            action_obj = await asyncio.to_thread(self._modules.toggle_run, client.config.id, args[0], args[1])
+            return action_obj.to_public()
         if action == "module_delete":
             if len(args) != 1:
                 raise InvalidInput("/module_delete ID")

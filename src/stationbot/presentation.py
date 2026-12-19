@@ -64,6 +64,7 @@ def module_detail_lines(entry: dict[str, Any]) -> list[str]:
     lines.append(f"🎙 <b>Слова-триггеры:</b> <code>{safe(words, 300)}</code>")
     lines.append(f"🔇 <b>Глушить колонку при голосовом запуске:</b> {'да (ответ Алисы не прозвучит)' if entry.get('silence') else 'нет'}")
     lines.append(f"❓ <b>Спрашивать перед запуском кнопкой:</b> {'да' if entry.get('confirm') else 'нет'}")
+    lines.append(f"🔐 <b>Запуск разрешён:</b> владелец, оператор {'✅' if entry.get('run_operator') else '⛔'}, просмотр {'✅' if entry.get('run_viewer') else '⛔'}")
     if entry.get("desc"):
         lines += ["", safe(entry.get("desc"), 400)]
     cfg = entry.get("cfg") or []
@@ -127,7 +128,7 @@ def result_card(action: str, value, station: str | None = None, timezone="UTC") 
         lines = ["✅ Настройки звуковой темы сохранены.", "Выберите тему, прослушайте её или измените переключатели ниже."]
     elif action == "modules" and isinstance(value, dict):
         return card(TITLES["modules"], module_list_lines(value), station)
-    elif action in {"module_get", "module_run", "module_enable", "module_cfg_reset", "module_cfg_set", "module_cfg_toggle", "module_voice_set", "module_cmd_set", "module_silence_toggle", "module_confirm_toggle", "voice_triggers"}:
+    elif action in {"module_get", "module_run", "module_enable", "module_perm_toggle", "module_cfg_reset", "module_cfg_set", "module_cfg_toggle", "module_voice_set", "module_cmd_set", "module_silence_toggle", "module_confirm_toggle", "voice_triggers"}:
         if isinstance(value, dict) and action == "module_get":
             return card("⚙️ " + _module_title(value), module_detail_lines(value), station)
         if isinstance(value, str):

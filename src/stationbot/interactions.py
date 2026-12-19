@@ -130,7 +130,7 @@ class Interactions:
                 action = modules.match_voice(station, text)
                 if action is None or action.confirm:
                     continue
-                if not await self.service.features._module_role_allowed(session.user, action):
+                if not await self.service.features._module_run_allowed(session.user, action):
                     continue
                 try:
                     if action.silence:

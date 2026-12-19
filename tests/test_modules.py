@@ -35,3 +35,24 @@ echo ok
     mods.install_from_upload("st1", "x.sh", src)
     cmd = mods.run_source("st1", "x.sh")
     assert "CFG_PORT=" in cmd
+
+
+def test_run_permission_defaults_off_toggles_and_survives_reupload(tmp_path):
+    mods = Modules(Assets(tmp_path))
+    src = "#!/bin/sh\n# meta name: Demo\necho 1\n"
+    installed = mods.install_from_upload("st1", "demo.sh", src)
+    action = mods.get("st1", installed.id)
+    assert (action.run_viewer, action.run_operator) == (False, False)
+    mods.toggle_run("st1", installed.id, "operator")
+    assert mods.get("st1", installed.id).run_operator is True
+    mods.install_from_upload("st1", "demo.sh", src)
+    action = mods.get("st1", installed.id)
+    assert action.run_operator is True and action.run_viewer is False
+    mods.toggle_run("st1", installed.id, "operator")
+    assert mods.get("st1", installed.id).run_operator is False
+    try:
+        mods.toggle_run("st1", installed.id, "owner")
+    except Exception as exc:
+        assert "viewer" in str(exc)
+    else:
+        raise AssertionError("owner role must be rejected")

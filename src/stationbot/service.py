@@ -17,7 +17,7 @@ READ_ONLY = {"status", "health", "capabilities", "volume_get", "clock_get", "plu
               "modules", "custom", "scripts", "module_get", "voice_triggers"}
 OWNER_ONLY = {"invoke", "shell", "run_script", "custom_add", "upload_script", "script_delete", "firmware",
               "backup", "restore", "restore_legacy", "cleanup", "sound_delete", "discover",
-              "module_enable", "module_run", "module_delete", "module_cfg_set", "module_cfg_toggle",
+              "module_enable", "module_delete", "module_cfg_set", "module_cfg_toggle", "module_perm_toggle",
               "module_cfg_reset", "module_voice_set", "module_cmd_set", "module_silence_toggle",
               "module_confirm_toggle", "module_example", "voice_triggers"}
 
@@ -38,7 +38,7 @@ class Service:
     async def run(self, user: int, station: str, action: str, args: list[str], request: str, payload: bytes | None = None) -> Any:
         if station not in self.clients:
             raise InvalidInput("Неизвестная станция")
-        minimum = "viewer" if action in READ_ONLY else "owner" if action in OWNER_ONLY else "operator"
+        minimum = "viewer" if action in READ_ONLY or action == "module_run" else "owner" if action in OWNER_ONLY else "operator"
         await self.store.require(user, minimum)
         now = time.monotonic()
         navigation = action in READ_ONLY | {"sounds", "scripts", "firmware", "microphones", "audio_jobs", "network", "system", "fastfetch", "modules"} and payload is None

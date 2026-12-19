@@ -68,8 +68,8 @@ class Interface:
     async def keyboard(self, user, station, page, value=None):
         role = await self.service.store.role(user)
         rows = []
-        def button(label, action, *args, mode="do", owner=False):
-            if mode not in {"page", "nav"} and (role == "viewer" or (owner and role != "owner")):
+        def button(label, action, *args, mode="do", owner=False, force=False):
+            if not force and mode not in {"page", "nav"} and (role == "viewer" or (owner and role != "owner")):
                 return None
             return self.button(user, station, label, action, *args, mode=mode, once=mode not in {"page", "nav"})
         def row(*items):
@@ -148,7 +148,7 @@ class Interface:
             for entry in (payload.get("items") or [])[:12]:
                 if isinstance(entry, dict) and entry.get("id"):
                     label = (entry.get("title") or entry.get("id"))[:34]
-                    row(button(f"▶️ {label}", "module_run", entry["id"], mode="confirm", owner=True), page_button("⚙️", f"module:{entry['id']}"))
+                    row(button(f"▶️ {label}", "module_run", entry["id"], mode="confirm", owner=True, force=bool(entry.get("can_run"))), page_button("⚙️", f"module:{entry['id']}"))
             row(prompt("➕ Добавить функцию", "custom_add", owner=True), prompt("📤 Загрузить скрипт", "upload_script", owner=True))
             row(button("📝 Пример модуля", "module_example", owner=True), page_button("💻 Терминал", "terminal"))
         elif page.startswith("module:"):
@@ -161,6 +161,7 @@ class Interface:
             if module.get("cfg"):
                 row(page_button("🧩 Конфиг модуля", f"module_cfg:{module_id}"))
             row(button("▶️ Запустить", "module_run", module_id, mode="confirm", owner=True), button("🗑️ Удалить", "module_delete", module_id, mode="confirm", owner=True))
+            row(button(f"👁 Просмотр: {'вкл' if module.get('run_viewer') else 'выкл'}", "module_perm_toggle", module_id, "viewer", owner=True), button(f"🎛 Оператор: {'вкл' if module.get('run_operator') else 'выкл'}", "module_perm_toggle", module_id, "operator", owner=True))
             row(prompt("🎙️ Слова-триггеры", "module_voice_set", module_id, owner=True), prompt("✏️ Команда", "module_cmd_set", module_id, owner=True))
             silence = "вкл" if module.get("silence") else "выкл"
             confirm = "вкл" if module.get("confirm") else "выкл"
