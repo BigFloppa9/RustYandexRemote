@@ -226,6 +226,13 @@ impl Kb<'_> {
     fn confirm(&self, label: &str, action: &str, args: &[&str]) -> Option<Btn> {
         self.make(label, action, args, Mode::Confirm, true)
     }
+    fn confirm_run(&self, label: &str, id: &str, allowed: bool) -> Option<Btn> {
+        if allowed {
+            Some(self.ui.button(self.user, self.station, label, "module_run", &[id], Mode::Confirm))
+        } else {
+            self.confirm(label, "module_run", &[id])
+        }
+    }
     fn row(&mut self, items: Vec<Option<Btn>>) {
         let cells: Vec<Btn> = items.into_iter().flatten().collect();
         if !cells.is_empty() {
@@ -553,7 +560,11 @@ impl Interface {
                         let title = entry.get("title").and_then(Value::as_str).unwrap_or(id);
                         let label = clip(title, 34);
                         kb.row(vec![
-                            kb.confirm(&format!("▶️ {label}"), "module_run", &[id]),
+                            kb.confirm_run(
+                                &format!("▶️ {label}"),
+                                id,
+                                entry.get("can_run").and_then(Value::as_bool) == Some(true),
+                            ),
                             kb.page("⚙️", &format!("module:{id}")),
                         ]);
                     }
@@ -592,6 +603,11 @@ impl Interface {
                 kb.row(vec![
                     kb.confirm("▶️ Запустить", "module_run", &[module_id]),
                     kb.confirm("🗑️ Удалить", "module_delete", &[module_id]),
+                ]);
+                let on = |key: &str| if module.get(key).and_then(Value::as_bool) == Some(true) { "вкл" } else { "выкл" };
+                kb.row(vec![
+                    kb.own(&format!("👁 Просмотр: {}", on("run_viewer")), "module_perm_toggle", &[module_id, "viewer"]),
+                    kb.own(&format!("🎛 Оператор: {}", on("run_operator")), "module_perm_toggle", &[module_id, "operator"]),
                 ]);
                 kb.row(vec![
                     kb.ask_owner("🎙️ Слова-триггеры", "module_voice_set", &[module_id]),

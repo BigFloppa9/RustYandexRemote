@@ -4,7 +4,7 @@ Production stays on **Python** until you explicitly opt in. Only **one Telegram 
 
 ## Branch and binary
 
-- Branch: main (Rust parity merged; release **v3.2.0**; production default remains **Python**)
+- Branch: main (Rust parity merged; release **v3.4.1**; production default remains **Python**)
 - Linux x86_64 bundle: `rust/stationbot-linux-x86_64` (musl static build, runs on Debian 12 / glibc 2.36)
 - Build musl release locally:
   ```bash
@@ -90,7 +90,7 @@ Manual UX check: open **@yandex_station_alice_bot**, send `/menu`, press a few b
 Run after staging script or deploy/enable-rust-runtime.py:
 
 1. One poller: supervisor + one stationbot-linux-x86_64 run.
-2. doctor: runtime rust, version 3.2.0, stations online.
+2. doctor: runtime rust, version 3.4.1, stations online.
 3. curl local forwarded /api/volume.
 4. wheel has supervisor bot_command.
 5. pytest + cargo test.
@@ -107,7 +107,7 @@ scp scripts/verify-rust-staging.sh root@10.11.0.209:/tmp/vrs.sh
 ssh root@10.11.0.209 'pct push 126 /tmp/vrs.sh /tmp/vrs.sh && pct exec 126 -- bash /tmp/vrs.sh'
 ```
 
-Success ends with **STAGING_VERIFY_OK** (one Rust poller, doctor 3.2.0, both stations online, volume tunnels respond).
+Success ends with **STAGING_VERIFY_OK** (one Rust poller, doctor 3.4.1, both stations online, volume tunnels respond).
 
 See [RUST_STAGING_UAT.md](RUST_STAGING_UAT.md) for owner Telegram checklist after STAGING_VERIFY_OK.
 

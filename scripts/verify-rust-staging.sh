@@ -9,7 +9,7 @@ RUN=$(ps aux | grep 'stationbot-linux-x86_64' | grep ' run' | grep -v grep | wc 
 if [ "$RUN" -ne 1 ]; then echo "FAIL: expected 1 rust run, got $RUN"; exit 1; fi
 echo "== doctor =="
 d=$("$BIN" --config "$ROOT/config.toml" doctor)
-printf '%s' "$d" | python3 -c "import sys,json; j=json.load(sys.stdin); assert j.get('runtime')=='rust'; assert j.get('version')=='3.2.0'; sts=j.get('stations',{}); assert sts and all(v.get('online') for v in sts.values()); print('doctor ok', j['version'], list(sts.keys()))"
+printf '%s' "$d" | python3 -c "import sys,json; j=json.load(sys.stdin); assert j.get('runtime')=='rust'; assert j.get('version')=='3.4.1'; sts=j.get('stations',{}); assert sts and all(v.get('online') for v in sts.values()); print('doctor ok', j['version'], list(sts.keys()))"
 echo "== tunnels =="
 for p in 18200 18146; do
   curl -sf --max-time 3 "http://127.0.0.1:$p/api/volume"

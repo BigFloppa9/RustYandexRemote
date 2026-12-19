@@ -45,6 +45,8 @@ fn reboot_action() -> Action {
         cfg: Vec::new(),
         allow_viewer: true,
         allow_operator: true,
+        run_viewer: false,
+        run_operator: false,
     }
 }
 
@@ -75,6 +77,10 @@ pub struct Action {
     pub allow_viewer: bool,
     #[serde(default = "default_true")]
     pub allow_operator: bool,
+    #[serde(default)]
+    pub run_viewer: bool,
+    #[serde(default)]
+    pub run_operator: bool,
 }
 
 fn default_true() -> bool {
@@ -121,6 +127,8 @@ impl Action {
             "enabled": self.enabled,
             "file": self.file,
             "cmd": self.cmd,
+            "run_viewer": self.run_viewer,
+            "run_operator": self.run_operator,
             "cfg": cfg,
         })
     }
@@ -229,6 +237,8 @@ impl Modules {
                     .get("allow_operator")
                     .and_then(Value::as_bool)
                     .unwrap_or(true),
+                run_viewer: obj.get("run_viewer").and_then(Value::as_bool).unwrap_or(false),
+                run_operator: obj.get("run_operator").and_then(Value::as_bool).unwrap_or(false),
             });
         }
         if !out.iter().any(|a| a.id == REBOOT_ID) {
@@ -248,6 +258,8 @@ impl Modules {
                 "enabled": item.enabled,
                 "allow_viewer": item.allow_viewer,
                 "allow_operator": item.allow_operator,
+                "run_viewer": item.run_viewer,
+                "run_operator": item.run_operator,
             });
             if !item.voice.is_empty() {
                 row["voice"] = json!(item.voice);
@@ -357,6 +369,8 @@ impl Modules {
         let mut preserved_confirm = None;
         let mut preserved_allow_viewer = true;
         let mut preserved_allow_operator = true;
+        let mut preserved_run_viewer = false;
+        let mut preserved_run_operator = false;
         let mut preserved_cfg: HashMap<String, Option<String>> = HashMap::new();
         let existing_cfg_kinds: HashMap<String, CfgKind>;
         let mut action;
@@ -373,6 +387,8 @@ impl Modules {
             preserved_confirm = Some(existing.confirm);
             preserved_allow_viewer = existing.allow_viewer;
             preserved_allow_operator = existing.allow_operator;
+            preserved_run_viewer = existing.run_viewer;
+            preserved_run_operator = existing.run_operator;
             for field in &existing.cfg {
                 preserved_cfg.insert(field.key.clone(), field.value.clone());
             }
@@ -399,6 +415,8 @@ impl Modules {
                 cfg: vec![],
                 allow_viewer: true,
                 allow_operator: true,
+                run_viewer: false,
+                run_operator: false,
             };
         }
         action.title = if meta.name.is_empty() {
@@ -420,6 +438,8 @@ impl Modules {
         }
         action.allow_viewer = preserved_allow_viewer;
         action.allow_operator = preserved_allow_operator;
+        action.run_viewer = preserved_run_viewer;
+        action.run_operator = preserved_run_operator;
         if !meta.words.is_empty() && preserved_voice.is_empty() {
             action.voice = meta.words.clone();
         } else if !preserved_voice.is_empty() {
@@ -572,6 +592,20 @@ impl Modules {
     pub fn toggle_silence(&self, station_id: &str, action_id: &str) -> Result<Action, BotError> {
         self.with_action(station_id, action_id, |action| {
             action.silence = !action.silence;
+            Ok(())
+        })
+    }
+
+    pub fn toggle_run(&self, station_id: &str, action_id: &str, role: &str) -> Result<Action, BotError> {
+        if role != "viewer" && role != "operator" {
+            return Err(BotError::invalid("Роль: viewer или operator"));
+        }
+        self.with_action(station_id, action_id, |action| {
+            if role == "viewer" {
+                action.run_viewer = !action.run_viewer;
+            } else {
+                action.run_operator = !action.run_operator;
+            }
             Ok(())
         })
     }

@@ -64,3 +64,23 @@ echo ok
     let cmd = mods.run_source("st1", "x.sh").unwrap();
     assert!(cmd.contains("CFG_PORT="));
 }
+
+
+#[test]
+fn test_run_permission_defaults_off_toggles_and_survives_reupload() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mods = Modules::new(Arc::new(Assets::new(tmp.path()).unwrap()));
+    let src = "#!/bin/sh\n# meta name: Demo\necho 1\n";
+    let id = mods.install_from_upload("st1", "demo.sh", src, None).unwrap().id;
+    let a = mods.get("st1", &id).unwrap().unwrap();
+    assert!(!a.run_viewer && !a.run_operator);
+    mods.toggle_run("st1", &id, "operator").unwrap();
+    mods.install_from_upload("st1", "demo.sh", src, None).unwrap();
+    let a = mods.get("st1", &id).unwrap().unwrap();
+    assert!(a.run_operator && !a.run_viewer);
+    assert_eq!(a.to_public()["run_operator"], true);
+    mods.toggle_run("st1", &id, "operator").unwrap();
+    assert!(!mods.get("st1", &id).unwrap().unwrap().run_operator);
+    assert!(mods.toggle_run("st1", &id, "owner").is_err());
+}
+

@@ -300,7 +300,7 @@ impl Interactions {
                         .match_voice(station, &text)?
                         .filter(|a| !a.confirm);
                     let Some(action) = action else { continue };
-                    if !self.svc.module_role_allowed(session.user, &action)? {
+                    if !self.svc.module_run_allowed(session.user, &action)? {
                         continue;
                     }
                     if action.silence {

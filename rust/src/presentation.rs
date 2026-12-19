@@ -270,6 +270,12 @@ pub fn module_detail_lines(entry: &Value) -> Vec<String> {
         "❓ <b>Спрашивать перед запуском кнопкой:</b> {}",
         if confirm { "да" } else { "нет" }
     ));
+    let mark = |key: &str| if entry.get(key).and_then(Value::as_bool) == Some(true) { "✅" } else { "⛔" };
+    lines.push(format!(
+        "🔐 <b>Запуск разрешён:</b> владелец, оператор {}, просмотр {}",
+        mark("run_operator"),
+        mark("run_viewer")
+    ));
     if let Some(desc) = entry.get("desc").and_then(Value::as_str).filter(|s| !s.is_empty()) {
         lines.push(String::new());
         lines.push(safe(desc, 400));
@@ -350,6 +356,7 @@ pub fn result_card(action: &str, value: &Value, station: Option<&str>, timezone:
         Value::String(text) if matches!(
             action,
             "module_run"
+                | "module_perm_toggle"
                 | "module_enable"
                 | "module_cfg_reset"
                 | "module_cfg_set"
@@ -366,6 +373,7 @@ pub fn result_card(action: &str, value: &Value, station: Option<&str>, timezone:
         Value::Object(_) if matches!(
             action,
             "module_run"
+                | "module_perm_toggle"
                 | "module_enable"
                 | "module_cfg_reset"
                 | "module_cfg_set"

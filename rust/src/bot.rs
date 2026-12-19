@@ -501,7 +501,10 @@ impl Bot {
                     self.answer(m, &body, &rows).await?;
                 }
                 Mode::Confirm => {
-                    self.svc.require(user, Role::Owner)?;
+                    self.svc.require(
+                        user,
+                        if intent.action == "module_run" { Role::Viewer } else { Role::Owner },
+                    )?;
                     let args: Vec<&str> = intent.args.iter().map(String::as_str).collect();
                     let confirm = self.ui.button(
                         user,
@@ -914,6 +917,7 @@ impl Bot {
                     "module_get"
                         | "module_enable"
                         | "module_run"
+                        | "module_perm_toggle"
                         | "module_voice_set"
                         | "module_cmd_set"
                         | "module_silence_toggle"
@@ -933,6 +937,7 @@ impl Bot {
             "module_get"
             | "module_enable"
             | "module_run"
+            | "module_perm_toggle"
             | "module_voice_set"
             | "module_cmd_set"
             | "module_silence_toggle"

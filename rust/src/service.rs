@@ -50,7 +50,7 @@ pub const OWNER_ONLY: [&str; 26] = [
     "sound_delete",
     "discover",
     "module_enable",
-    "module_run",
+    "module_perm_toggle",
     "module_delete",
     "module_cfg_set",
     "module_cfg_toggle",
@@ -234,6 +234,15 @@ impl Service {
         })
     }
 
+    pub fn module_run_allowed(&self, user: i64, action: &Action) -> BotResult<bool> {
+        Ok(match self.role(user)? {
+            Some(Role::Owner) => true,
+            Some(Role::Operator) => action.allow_operator && action.run_operator,
+            Some(Role::Viewer) => action.allow_viewer && action.run_viewer,
+            None => false,
+        })
+    }
+
     pub fn module_list(&self, station: &str, user: i64) -> BotResult<Value> {
         let mut items = Vec::new();
         for entry in self.modules.list_public(station)? {
@@ -243,6 +252,8 @@ impl Service {
                 .unwrap_or_default();
             if let Some(action) = self.modules.get(station, id)? {
                 if self.module_role_allowed(user, &action)? {
+                    let mut entry = entry;
+                    entry["can_run"] = json!(self.module_run_allowed(user, &action)?);
                     items.push(entry);
                 }
             }
@@ -304,7 +315,7 @@ impl Service {
     }
 
     pub fn minimum_role(action: &str) -> Role {
-        if READ_ONLY.contains(&action) {
+        if READ_ONLY.contains(&action) || action == "module_run" {
             Role::Viewer
         } else if OWNER_ONLY.contains(&action) {
             Role::Owner
@@ -811,12 +822,16 @@ impl Service {
                     .modules
                     .get(&rt.id, id)?
                     .ok_or_else(|| BotError::invalid("Модуль не найден"))?;
-                if !self.module_role_allowed(user, &action_obj)? {
-                    return Err(BotError::forbidden(
-                        "Недостаточно прав для этого модуля",
-                    ));
+                if !self.module_run_allowed(user, &action_obj)? {
+                    return Err(BotError::forbidden("Запуск этого модуля вам не разрешён"));
                 }
                 Ok(Output::Json(self.run_module(rt, id).await?))
+            }
+            "module_perm_toggle" => {
+                let [id, role] = args else {
+                    return Err(BotError::invalid("/module_perm_toggle ID viewer|operator"));
+                };
+                Ok(Output::Json(self.modules.toggle_run(&rt.id, id, role)?.to_public()))
             }
             "module_delete" => {
                 let [id] = args else {
