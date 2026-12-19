@@ -1,0 +1,10 @@
+#!/bin/sh
+# zig cc как C-компилятор и линкер для aarch64-musl: убрать флаги и объекты, которые zig не принимает или даёт сам
+args=""
+for a in "$@"; do
+  case "$a" in
+    -Wl,--fix-cortex-a53-843419|crt1.o|crti.o|crtn.o|crtbegin.o|crtend.o|-nostartfiles|-nodefaultlibs|--target=*) continue;;
+  esac
+  args="$args '$a'"
+done
+eval exec python3 -m ziglang cc -target aarch64-linux-musl $args

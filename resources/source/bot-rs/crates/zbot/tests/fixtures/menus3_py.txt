@@ -1,0 +1,18 @@
+## get_rgb_menu
+inline|🌈 Радуга|rgb_rainbow || inline|💜 Дыхание|rgb_breathe
+inline|🌀 Спин|rgb_spin || inline|🚨 Полиция|rgb_police
+inline|⚡ Вспышка|rgb_notify || inline|⏹️ Выключить RGB|rgb_off
+inline|🔴|rgb_c_red || inline|🟢|rgb_c_green || inline|🔵|rgb_c_blue || inline|🟣|rgb_c_purple
+inline|🟡|rgb_c_orange || inline|🩵|rgb_c_cyan || inline|🌸|rgb_c_pink || inline|⚪|rgb_c_white
+inline|⬅️ В главное меню|menu_main
+## get_screen_menu
+inline|1337|scr_1337 || inline|COOL|scr_cool || inline|2026|scr_2026 || inline|HELP|scr_help
+inline|(=^.^=) Кот|scr_cat || inline|(^_^) Счастье|scr_happy || inline|(uwu)|scr_uwu
+inline|🔆 100% Яркость (Обход ALS)|scr_bright_max || inline|🌙 Ночь 10%|scr_bright_night
+inline|✍️ Ввести свой текст|scr_custom || inline|⏹️ Очистить|scr_clear
+inline|⬅️ В главное меню|menu_main
+## get_timer_menu
+inline|⏱️ 1 мин|tmr_60 || inline|⏱️ 3 мин|tmr_180 || inline|⏱️ 5 мин|tmr_300
+inline|⏱️ 10 мин|tmr_600 || inline|⏱️ 15 мин|tmr_900 || inline|⏱️ 30 мин|tmr_1800
+inline|⏹️ ОСТАНОВИТЬ ТАЙМЕР|tmr_stop
+inline|⬅️ В главное меню|menu_main

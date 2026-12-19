@@ -1,0 +1,10 @@
+[package]
+name = "zstation"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+tokio = { version = "1", default-features = false, features = ["rt", "time", "io-util", "process", "macros"] }
+
+[dev-dependencies]
+tokio = { version = "1", default-features = false, features = ["rt", "time", "io-util", "process", "macros"] }

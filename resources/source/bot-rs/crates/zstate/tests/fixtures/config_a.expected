@@ -1,0 +1,12 @@
+station_ip=192.168.0.229
+station_port=5555
+token=123456:ABC-def_GHI
+admin_id=424242
+api_id=111
+api_hash=deadbeef
+proxy_enabled=True
+proxy_type=socks5
+proxy_addr=192.168.0.229
+proxy_port=40020
+proxy_user=
+proxy_pass=p@ss:word

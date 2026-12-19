@@ -1,0 +1,9 @@
+target/
+logs/
+resources/bot/
+resources/pc/
+resources/adb/
+resources/sounds/*
+!resources/sounds/.gitkeep
+__pycache__/
+.bench/

@@ -1,0 +1,14 @@
+inline|🔔 Звуковые темы|menu_sound_themes
+inline|🎚️ Громкость|menu_volume || inline|🎵 Плеер и Музыка|menu_media
+inline|🩺 Диагностика железа|menu_hardware_health
+inline|🟣 Спросить у Алисы|action_ask_alice || inline|💬 История диалогов|menu_history
+inline|💻 Терминал Станции (Shell)|menu_terminal || inline|✨ Мои функции|menu_custom_actions
+inline|🎙️ Голосовое на колонку|action_voice_walkie
+inline|🌈 Подсветка (RGB)|menu_rgb || inline|⏰ Экран и Циферблат|menu_screen
+inline|🔊 Саундборд и Мемы|menu_audio || inline|⏱️ Таймер / Будильник|menu_timer
+inline|🚫 Фейковый бан|menu_fake_ban || inline|🚨 ГРОМКАЯ СИРЕНА|menu_siren
+inline|👂 Прослушка (10 сек)|action_listen || inline|🗣️ Сказать вслух (TTS)|action_tts
+inline|🧹 Очистить кэш|action_clean_cache || inline|🌐 Проверка сети|action_ping_test
+inline|📤 Загрузить скрипт|action_upload_script || inline|⚡ Система / Fastfetch|menu_sys
+inline|👥 Управление доступом|menu_access || inline|💡 Идеи / Фиксы ⭐|menu_suggestion
+url|📢 Телеграм Канал|https://t.me/Yandex_Remote || inline|🔄 Обновить|menu_main

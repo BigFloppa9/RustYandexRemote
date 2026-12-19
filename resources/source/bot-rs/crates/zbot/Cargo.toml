@@ -1,0 +1,15 @@
+[package]
+name = "zbot"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+serde_json = { version = "1", default-features = false, features = ["std"] }
+zstate = { path = "../zstate" }
+zstation = { path = "../zstation" }
+ztg = { path = "../ztg" }
+grammers-client = { version = "0.12", default-features = false, features = ["proxy", "markdown", "fs"] }
+grammers-mtproto = { version = "0.12", default-features = false }
+grammers-session = { version = "0.12", default-features = false }
+grammers-mtsender = { version = "0.12", default-features = false, features = ["proxy"] }
+tokio = { version = "1", default-features = false, features = ["rt", "net", "time", "io-util", "macros", "sync", "process", "fs"] }

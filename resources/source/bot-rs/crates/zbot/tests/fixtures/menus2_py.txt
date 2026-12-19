@@ -1,0 +1,12 @@
+## get_volume_menu
+inline|10%|vol_10 || inline|25%|vol_25 || inline|40%|vol_40 || inline|55%|vol_55
+inline|70%|vol_70 || inline|85%|vol_85 || inline|100% 🚀|vol_100
+inline|🔇 Без звука (0%)|vol_0 || inline|🔉 Оптимально (65%)|vol_65
+inline|🔄 Обновить|menu_volume || inline|⬅️ В главное меню|menu_main
+## get_access_menu
+inline|➕ Добавить по @username|access_add_user || inline|➕ Добавить по ID|access_add_id
+inline|🗑️ Удалить доступ|access_del_user || inline|🔄 Обновить|menu_access
+inline|⬅️ В главное меню|menu_main
+## get_hardware_health_menu
+inline|🔄 Обновить телеметрию|menu_hardware_health
+inline|⬅️ В главное меню|menu_main

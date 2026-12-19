@@ -1,0 +1,13 @@
+#!/bin/sh
+args=""
+for a in "$@"; do
+  case "$a" in
+    -lwinapi_*) a="-l${a#-lwinapi_}";;
+    -lsynchronization) a="-lapi-ms-win-core-synch-l1-2-0";;
+    -lmsvcrt|-lpthread|-l:libpthread.a|-l:libmsvcrt.a) continue;;
+    -l:lib*.a) a="-l${a#-l:lib}"; a="${a%.a}";;
+    --target=*|-nostartfiles|-nodefaultlibs|-Wl,--dynamicbase|-Wl,--disable-auto-image-base|-Wl,--high-entropy-va) continue;;
+  esac
+  args="$args '$a'"
+done
+eval exec python3 -m ziglang cc -target x86_64-windows-gnu $args

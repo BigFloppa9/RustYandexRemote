@@ -1,0 +1,18 @@
+[workspace]
+resolver = "2"
+members = ["crates/zstate", "crates/zstation", "crates/ztg", "crates/zbot"]
+
+[workspace.package]
+version = "1.0.2"
+edition = "2021"
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# Правка grammers-mtsender: адрес-литерал прокси не должен требовать /etc/resolv.conf (см. vendor/.../tcp.rs)
+[patch.crates-io]
+grammers-mtsender = { path = "vendor/grammers-mtsender" }

@@ -1,0 +1,49 @@
+{
+  "device": {
+    "model": "Yandex Station Mini 2",
+    "ram_total_mb": 238,
+    "ram_available_mb": 115,
+    "flash_free_mb": 15.9,
+    "flash_python_stack_mb": 44.4,
+    "ram_python_mb": [
+      60,
+      75
+    ],
+    "ram_python_cold_peak_mb": 170,
+    "ram_rust_mb": 4
+  },
+  "tests": 191,
+  "sizes": [
+    {
+      "version": "1.0.0",
+      "bytes": 3916952
+    },
+    {
+      "version": "1.0.1",
+      "bytes": 3948064
+    },
+    {
+      "version": "1.0.2",
+      "bytes": 3965320
+    }
+  ],
+  "sandbox": {
+    "machine": "x86_64",
+    "runs": 30,
+    "python": "3.12.3",
+    "telethon": "1.46.0",
+    "rust_version_flag": {
+      "ms": 0.15,
+      "rss_mb": 0.9
+    },
+    "python_empty": {
+      "ms": 9.52,
+      "rss_mb": 8.8
+    },
+    "python_telegram_stack": {
+      "ms": 363.59,
+      "rss_mb": 56.9
+    },
+    "rust_binary_bytes": 4722728
+  }
+}
