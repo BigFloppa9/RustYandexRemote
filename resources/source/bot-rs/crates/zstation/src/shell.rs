@@ -134,4 +134,3 @@ pub async fn run_sh(cmd: &str, timeout_s: u64) -> RunResult {
         Err(_) => RunResult { ok: false, out: format!("(таймаут {timeout_s} с, команда остановлена)") },
     }
 }
-

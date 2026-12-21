@@ -1,46 +1,46 @@
-# Writing modules
+# Свои модули
 
-**English** · [Русский](ru/MODULES.md)
+[English](en/MODULES.md) · **Русский**
 
-A module is a script (`.sh`, `.py` or a binary) with a header the bot reads when you upload the file in **My functions → Upload script**. Without a header it still works: the name comes from the file name.
+Модуль — это скрипт (`.sh`, `.py` или бинарник) с шапкой, которую бот читает, когда вы загружаете файл в **Мои функции → Загрузить скрипт**. Без шапки он тоже работает: название берётся из имени файла.
 
-## Header
+## Шапка
 
-Lines of the form `# meta field: value` in the first 80 lines.
+Строки вида `# meta поле: значение` в первых 80 строках.
 
-| Field | Meaning |
+| Поле | Значение |
 | --- | --- |
-| `name` | Name on the button and the card, up to 40 characters |
-| `version` | Version shown on the card. For Python files `__version__ = (1, 2, 3)` is read too |
-| `developer` | Author (`author` also works) |
-| `description` | Text under the name |
-| `words` | Voice words, comma separated. After "Alice, …" the phrase must match a word exactly. Needs voice triggers on and the module enabled |
-| `silence` | `yes`: mute the speaker when the module starts by voice |
-| `confirm` | `yes`: ask before starting from a button |
+| `name` | Название на кнопке и в карточке, до 40 символов |
+| `version` | Версия в карточке. У файлов Python читается и `__version__ = (1, 2, 3)` |
+| `developer` | Автор (работает и `author`) |
+| `description` | Текст под названием |
+| `words` | Слова для голоса через запятую. После «Алиса, …» фраза должна совпасть со словом целиком. Нужны включённые голосовые триггеры и включённый модуль |
+| `silence` | `yes`: заглушить колонку, когда модуль запущен голосом |
+| `confirm` | `yes`: спрашивать перед запуском кнопкой |
 
-The field names match Heroku modules, so a Heroku header is read as it is. A Python file with `class …(loader.Module)` also gives its `strings["name"]`, `__version__` and the class docstring. Such a module cannot run on the speaker (it needs the Heroku runtime), so it is added switched off with a note.
+Названия полей совпадают с модулями Heroku, поэтому шапка Heroku читается как есть. У файла Python с `class …(loader.Module)` дополнительно берутся `strings["name"]`, `__version__` и описание класса. Такой модуль на колонке не запустится (нужен рантайм Heroku), поэтому он добавляется выключенным и с пометкой.
 
-## Config
+## Конфиг
 
-Lines `# cfg KEY | type | default | description`, up to 12.
+Строки `# cfg КЛЮЧ | тип | по умолчанию | описание`, до 12 штук.
 
-| Type | Value |
+| Тип | Значение |
 | --- | --- |
-| `bool` | on or off, the script gets `1` or `0` |
-| `int` | a whole number |
-| `text` | a string |
-| `secret` | a string hidden in the menu (`hidden` also works) |
+| `bool` | вкл или выкл, скрипт получает `1` или `0` |
+| `int` | целое число |
+| `text` | строка |
+| `secret` | строка, значение скрыто в меню (работает и `hidden`) |
 
-The module card gets a **Module config** button. Tap a parameter to change it; send `-` to return the default. The script receives every value as `CFG_<KEY>`. Repeat the defaults in the script so it also runs without the bot.
+В карточке модуля появляется кнопка **Конфиг модуля**. Нажмите на параметр, чтобы изменить; отправьте `-`, чтобы вернуть значение по умолчанию. Скрипт получает каждое значение как `CFG_<КЛЮЧ>`. Значения по умолчанию продублируйте в скрипте, чтобы он работал и без бота.
 
 ```sh
 #!/bin/sh
-# meta name: Greeting
+# meta name: Приветствие
 # meta version: 1.0.0
-# meta words: say hello
-# cfg GREETING | text | Hello | The phrase to print
-# cfg REPEAT | int | 1 | How many times
-GREETING=${CFG_GREETING:-Hello}
+# meta words: скажи привет
+# cfg GREETING | text | Привет | Фраза для вывода
+# cfg REPEAT | int | 1 | Сколько раз
+GREETING=${CFG_GREETING:-Привет}
 REPEAT=${CFG_REPEAT:-1}
 i=0
 while [ "$i" -lt "$REPEAT" ]; do
@@ -49,14 +49,14 @@ while [ "$i" -lt "$REPEAT" ]; do
 done
 ```
 
-Uploading a file with the same name again updates the module: the name, version, description and config list are taken from the new header, while enabled state, voice words, mute, confirmation and config values stay.
+Повторная загрузка файла с тем же именем обновляет модуль: название, версия, описание и список конфига берутся из новой шапки, а включение, слова, глушение, вопрос и значения конфига остаются.
 
-## Rights
+## Права
 
-In **Access → a role → Rights by module** the owner chooses, per module and per role, whether it can be **run** and whether it can be **configured** (the card, config, words, command and deletion). If **My functions** is off for a role, it has no modules at all. Without a choice a module can be run and cannot be configured. An admin changes these rights only for users and only the ones the admin has. Voice triggers belong to the owner: the speaker cannot tell who is talking.
+В **Доступ → роль → Права по модулям** владелец выбирает для каждого модуля и каждой роли, можно ли его **запускать** и можно ли **настраивать** (карточка, конфиг, слова, команда и удаление). Если у роли выключены **Мои функции**, модулей у неё нет совсем. Без выбора модуль можно запускать, но нельзя настраивать. Админ меняет эти права только пользователям и только те, что есть у него самого. Голосовые триггеры принадлежат владельцу: колонка не знает, кто говорит.
 
-Configuring includes changing the command, so grant it only to people you trust with a shell on the speaker.
+Настройка включает смену команды, поэтому давайте её только тем, кому доверяете оболочку на колонке.
 
-## The speaker's environment
+## Среда колонки
 
-BusyBox: no `curl`, no `timeout`, use `wget -q -T 5` for the network. The bot shows the output and waits up to 30 seconds (60 by voice), so start anything longer in the background. A template with every field is sent to the chat by the link in the upload prompt.
+BusyBox: нет `curl` и `timeout`, сеть через `wget -q -T 5`. Бот показывает вывод и ждёт до 30 секунд (голосом 60), поэтому всё более долгое запускайте в фоне. Шаблон со всеми полями бот присылает в чат по ссылке в подсказке загрузки.

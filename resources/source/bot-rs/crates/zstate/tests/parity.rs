@@ -8,9 +8,10 @@ fn fx(name: &str) -> PathBuf {
 }
 
 fn render(c: &Config) -> String {
+    let hash = if c.api_hash == Config::default().api_hash { "<default>" } else { c.api_hash.as_str() };
     let mut s = format!(
         "station_ip={}\nstation_port={}\ntoken={}\nadmin_id={}\napi_id={}\napi_hash={}\nproxy_enabled={}\n",
-        c.station_ip, c.station_port, c.token, c.admin_id, c.api_id, c.api_hash,
+        c.station_ip, c.station_port, c.token, c.admin_id, c.api_id, hash,
         if c.proxy.is_some() { "True" } else { "False" }
     );
     if let Some(p) = &c.proxy {

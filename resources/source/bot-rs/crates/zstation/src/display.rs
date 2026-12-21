@@ -54,4 +54,3 @@ pub fn rgb_color(name: &str) -> Option<&'static str> {
         _ => return None,
     })
 }
-

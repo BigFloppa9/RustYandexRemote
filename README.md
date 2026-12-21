@@ -1,109 +1,109 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg">
-    <img alt="Rust Yandex Remote: Telegram control for the Yandex Station Mini 2, one static binary that runs on the speaker" src="docs/assets/hero-light.svg">
+    <img alt="Rust Yandex Remote: управление Яндекс Станцией Мини 2 через Telegram, один статический бинарник, который работает на самой колонке" src="docs/assets/hero-light.svg">
   </picture>
 </p>
 
-**English** · [Русский](README.ru.md)
+[English](README.en.md) · **Русский**
 
-> The Python version of this bot needs about 44 MB of flash and 60–75 MB of RAM on a speaker that has 15.9 MB of free flash and about 115 MB of free RAM.
-> This port is one static `aarch64` binary of 3.97 MB, so the bot lives on the speaker and the computer can stay off.
+> Python-версии этого бота нужно около 44 МБ флеша и 60–75 МБ ОЗУ, а на колонке свободно 15,9 МБ флеша и около 115 МБ ОЗУ.
+> Этот перенос — один статический бинарник `aarch64` на 3,97 МБ: бот живёт на самой колонке, компьютер можно выключить.
 
-**[Changelog](CHANGELOG.md)** · **[Benchmark](docs/BENCHMARK.md)** · **[Writing modules](docs/MODULES.md)** · **[Notice](NOTICE.md)**
+**[Журнал изменений](CHANGELOG.md)** · **[Замеры](docs/BENCHMARK.md)** · **[Свои модули](docs/MODULES.md)** · **[Уведомление](NOTICE.md)**
 
-## Real numbers
+## Реальные цифры
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/bench-device-dark.svg">
-  <img alt="Flash and RAM of the Python bot stack against the Rust binary on a Yandex Station Mini 2" src="docs/assets/bench-device-light.svg">
+  <img alt="Флеш и ОЗУ Python-стека бота и бинарника Rust на Яндекс Станции Мини 2" src="docs/assets/bench-device-light.svg">
 </picture>
 
-Flash and RAM figures were recorded on a real Mini 2 during the migration. The Rust RAM figure comes from v0.5.0 and has not been repeated on the current release; [BENCHMARK](docs/BENCHMARK.md) says exactly what was measured, where and how.
+Цифры флеша и ОЗУ записаны на настоящей Мини 2 во время переноса. Расход ОЗУ у Rust взят с версии 0.5.0 и на текущем релизе не повторялся. В [замерах](docs/BENCHMARK.md) написано, что именно измерено, где и как.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/bench-startup-dark.svg">
-  <img alt="Process start time of zbot against Python with the Telegram stack, log scale" src="docs/assets/bench-startup-light.svg">
+  <img alt="Время запуска zbot и Python со стеком Telegram, логарифмическая шкала" src="docs/assets/bench-startup-light.svg">
 </picture>
 
-The start-time chart comes from an x86_64 sandbox, not from the speaker. It shows the cost of loading the Telegram stack, not the Telegram login. Reproduce it with `python3 scripts/bench.py`.
+График запуска снят на x86_64 в песочнице, а не на колонке. Он показывает цену загрузки стека Telegram, а не вход в Telegram. Повторить: `python3 scripts/bench.py`.
 
-## What it does
+## Что умеет
 
-One panel per user: the bot edits a single message instead of flooding the chat, and removes the commands you type.
+Одна панель на пользователя: бот правит одно сообщение, а не засыпает чат, и убирает набранные вами команды.
 
-- **Sound:** volume, sound board and memes, sound themes, text to speech, voice messages to the speaker, room listening, siren, fake ban.
-- **Player and music** through text requests to Alice (`maind --cli`).
-- **Screen and light:** clock display, RGB backlight, timer and alarm.
-- **System:** hardware diagnostics, memory and disk, network check, cache cleaning, reboot, a terminal and script upload.
-- **Dialog history** parsed from the speaker logs.
-- **My functions:** your own scripts as modules with a name, version, voice words, per-module config and per-module rights. A voice phrase after "Alice, …" can start a module. See [Writing modules](docs/MODULES.md).
-- **Access:** owner, admins and users, each with a switchable set of rights; invitations by `@username` or ID.
-- **Telegram routes:** direct, your proxy, Cloudflare Worker, or WebSocket, behind a local SOCKS5 bridge with automatic fallback and recovery.
+- **Звук:** громкость, саундборд и мемы, звуковые темы, «Сказать вслух», голосовые на колонку, прослушка комнаты, сирена, фейковый бан.
+- **Плеер и музыка** текстовыми запросами к Алисе (`maind --cli`).
+- **Экран и свет:** часы на дисплее, RGB-подсветка, таймер и будильник.
+- **Система:** диагностика железа, память и диск, проверка сети, очистка кэша, перезагрузка, терминал и загрузка скриптов.
+- **История диалогов** из журналов колонки.
+- **Мои функции:** ваши скрипты как модули с названием, версией, словами для голоса, конфигом и правами на каждый модуль. Фраза после «Алиса, …» может запускать модуль. См. [Свои модули](docs/MODULES.md).
+- **Доступ:** владелец, админы и пользователи с переключаемыми правами; приглашение по `@username` или ID.
+- **Пути в Telegram:** напрямую, через ваш прокси, Cloudflare Worker или WebSocket, за локальным SOCKS5-мостом с автоматическим переключением и восстановлением.
 
-## Quick start
+## Быстрый старт
 
-You need a bot token from [@BotFather](https://t.me/BotFather), your numeric Telegram ID, and a Station Mini 2 that already allows adb over the network (port 5555, root). The installer does not unlock or flash the speaker.
+Нужны токен бота от [@BotFather](https://t.me/BotFather), ваш числовой ID в Telegram и Станция Мини 2, у которой уже открыт adb по сети (порт 5555, root). Установщик колонку не разблокирует и не прошивает.
 
-1. Download the archive from [Releases](https://github.com/bigfloppa9/RustYandexRemote/releases) and unpack it.
-2. Run `install.bat` (Windows) or `./install.sh` (Linux and macOS, needs `python3` and `adb`).
-3. Choose how the bot runs:
-   - **1, on the speaker.** The speaker is found in the network, one binary is copied, the computer is not needed afterwards.
-   - **2, through a PC.** The bot runs on Windows or Linux x64 and controls the speaker over adb. Voice messages and "add sound" need `ffmpeg` on that computer.
-4. The installer offers to reboot the speaker, waits for it, and prints `Ready: Bot online as @…`.
+1. Скачайте архив из [Releases](https://github.com/bigfloppa9/RustYandexRemote/releases) и распакуйте.
+2. Запустите `install.bat` (Windows) или `./install.sh` (Linux и macOS, нужны `python3` и `adb`).
+3. Выберите, где работать боту:
+   - **1, на колонке.** Колонка находится в сети, копируется один бинарник, после этого компьютер не нужен.
+   - **2, связь с ПК.** Бот работает на Windows или Linux x64 и управляет колонкой по adb. Для голосовых и «Добавить звук» на компьютере нужен `ffmpeg`.
+4. Установщик предложит перезагрузить колонку, дождётся её и напечатает `Готово: Bot online as @…`.
 
-`ChangeBotToken` replaces the token and the owner. `uninstall` removes the bot. If the speaker still runs the old Python bot, the installer can migrate its settings.
+`ChangeBotToken` меняет токен и владельца, `uninstall` удаляет бота. Если на колонке ещё стоит старый Python-бот, установщик может перенести его настройки.
 
-The release archive on this page does not contain the sound pack: the sounds come from the original project and have no licence, see [NOTICE](NOTICE.md). The installer skips sounds that are not there.
+В архиве релиза на этой странице нет пакета звуков: звуки взяты из исходного проекта и лицензии не имеют, см. [NOTICE](NOTICE.md). Если звуков нет, установщик их пропускает.
 
-## Modules in one file
+## Модуль в одном файле
 
-A script becomes a module by adding a header. The bot reads it when you upload the file.
+Скрипт становится модулем, когда у него есть шапка. Бот читает её при загрузке файла.
 
 ```sh
 #!/bin/sh
-# meta name: Router reboot
+# meta name: Перезагрузка роутера
 # meta version: 1.0.0
 # meta developer: @you
-# meta words: reboot the router
-# cfg ROUTER_IP | text | 192.168.0.1 | Router address
-# cfg FAST | bool | no | Skip the confirmation
+# meta words: перезагрузи роутер
+# cfg ROUTER_IP | text | 192.168.0.1 | Адрес роутера
+# cfg FAST | bool | no | Без подтверждения
 ```
 
-The name and version appear on the module card, the words become voice triggers, and every `# cfg` line becomes a setting you change in the menu. The script receives it as `CFG_ROUTER_IP`. The bot sends a ready template when you press the link in the upload prompt. Python modules written for Heroku are read for name, version and description only, they cannot run on the speaker.
+Название и версия видны в карточке модуля, слова становятся голосовыми триггерами, а каждая строка `# cfg` превращается в настройку, которую вы меняете в меню. Скрипт получает её как `CFG_ROUTER_IP`. Готовый шаблон бот присылает по ссылке в подсказке загрузки. Модули Heroku на Python читаются только ради названия, версии и описания: на колонке они не запустятся.
 
-## How it differs from the upstream project
+## Чем отличается от исходного проекта
 
-The upstream repository, [chelaxian/Yandex-Station-Telegram-Control-Bot](https://github.com/chelaxian/Yandex-Station-Telegram-Control-Bot), keeps the original bot 2.7 in the `alfa` branch and ships a different design in `main`. This repository is a fork with a separate Rust bot.
+Исходный репозиторий, [chelaxian/Yandex-Station-Telegram-Control-Bot](https://github.com/chelaxian/Yandex-Station-Telegram-Control-Bot), хранит оригинальный бот 2.7 в ветке `alfa`, а в `main` лежит другая архитектура. Этот репозиторий — форк с отдельным ботом на Rust.
 
-| | **Rust Yandex Remote** | Upstream `main` (LUNA remake) |
+| | **Rust Yandex Remote** | Исходный `main` (LUNA remake) |
 | --- | --- | --- |
-| Where the bot runs | The speaker, or a PC over adb | A PC or server that must stay on |
-| Runtime on that machine | None, one static binary | Python 3.10+, ADB, ffmpeg, espeak-ng |
-| Telegram library | grammers (Rust MTProto) | aiogram |
-| Speaker models checked | Station Mini 2 | Mini 3 Pro, Station 2, Lite 2 (experimental) |
-| Licence file | Not set yet | None in the repository root |
+| Где работает бот | На колонке или на ПК по adb | На ПК или сервере, который должен быть включён |
+| Среда на этой машине | Нет, один статический бинарник | Python 3.10+, ADB, ffmpeg, espeak-ng |
+| Библиотека Telegram | grammers (MTProto на Rust) | aiogram |
+| Проверенные колонки | Станция Мини 2 | Мини 3 Про, Станция 2, Лайт 2 (экспериментально) |
+| Файл лицензии | Пока не задан | В корне репозитория нет |
 
-The second column is taken from the upstream README at the time of writing. It describes a different product with a different goal, not a competitor.
+Правая колонка взята из README исходного проекта на момент написания. Это другой продукт с другой целью, а не соперник.
 
-## Under the hood
+## Устройство
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/arch-dark.svg">
-  <img alt="Telegram, the ztg bridge, the zbot panel, zstation helpers and the speaker, with zstate holding the settings" src="docs/assets/arch-light.svg">
+  <img alt="Telegram, мост ztg, панель zbot, помощники zstation и колонка; настройки хранит zstate" src="docs/assets/arch-light.svg">
 </picture>
 
-- **Four crates in one Cargo workspace:** `zstate` (config, access, roles, modules), `zstation` (shell, audio, LED, system), `ztg` (MTProto bridge), `zbot` (the binary).
-- **No `unsafe` in our code** (`#![forbid(unsafe_code)]`), one `tokio` thread, release profile `opt-level = "z"`, fat LTO, `panic = "abort"`, stripped.
-- **Menus are data.** The tests compare rendered menus and file formats with fixtures taken from the Python version, so the two stay byte-compatible where it matters.
-- **191 tests**, run by `cargo test --workspace`. Clippy runs clean.
+- **Четыре крейта в одном Cargo workspace:** `zstate` (конфиг, доступ, роли, модули), `zstation` (оболочка, звук, светодиоды, система), `ztg` (мост MTProto), `zbot` (сам бинарник).
+- **Без `unsafe` в нашем коде** (`#![forbid(unsafe_code)]`), один поток `tokio`, профиль релиза `opt-level = "z"`, полный LTO, `panic = "abort"`, strip.
+- **Меню описаны данными.** Тесты сверяют готовые меню и форматы файлов с эталонами от Python-версии, поэтому совместимость там, где она важна, держится на проверках.
+- **191 тест**, запуск `cargo test --workspace`. Clippy без замечаний.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/size-history-dark.svg">
-  <img alt="Size of the aarch64 release binary by version against the 8 MB budget" src="docs/assets/size-history-light.svg">
+  <img alt="Размер релизного бинарника aarch64 по версиям и бюджет 8 МБ" src="docs/assets/size-history-light.svg">
 </picture>
 
-### Build from source
+### Сборка из исходников
 
 ```sh
 cd resources/source/bot-rs
@@ -111,21 +111,21 @@ cargo test --workspace
 cargo build --release -p zbot -Zbuild-std=std,panic_abort --target aarch64-unknown-linux-musl
 ```
 
-The cross build needs `rust-src`, `RUSTC_BOOTSTRAP=1` for `-Zbuild-std`, and zig as the linker; the wrappers are in `resources/source/build` and the full steps in [RECIPE-rust-build.md](resources/source/build/RECIPE-rust-build.md) (in Russian). Put the binary at `resources/bot/zbot-aarch64` to run the installer from a checkout.
+Для кросс-сборки нужны `rust-src`, `RUSTC_BOOTSTRAP=1` для `-Zbuild-std` и zig в роли компоновщика; обёртки лежат в `resources/source/build`, полный порядок в [RECIPE-rust-build.md](resources/source/build/RECIPE-rust-build.md). Чтобы запустить установщик из клона, положите бинарник в `resources/bot/zbot-aarch64`.
 
-## Status
+## Состояние
 
-Developed and checked on one Station Mini 2. Other models are untested. In 1.0.2 the volume method switch and the per-module rights are tested in code but not yet confirmed on the speaker.
+Разработан и проверен на одной Станции Мини 2, другие модели не проверялись. В 1.0.2 переключатель метода громкости и права по модулям проверены тестами, но на колонке ещё не подтверждены.
 
-## Star History
+## История звёзд
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=bigfloppa9/RustYandexRemote&type=Date&theme=dark">
-  <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=bigfloppa9/RustYandexRemote&type=Date">
+  <img alt="График звёзд" src="https://api.star-history.com/svg?repos=bigfloppa9/RustYandexRemote&type=Date">
 </picture>
 
-## Credits and licence
+## Авторы и лицензия
 
-This repository is a fork of [chelaxian/Yandex-Station-Telegram-Control-Bot](https://github.com/chelaxian/Yandex-Station-Telegram-Control-Bot), whose `alfa` branch preserves the original bot 2.7 by **@q_cold_city** and **@mipight**. The Rust code here is a port of that bot, written from scratch. The Telegram route logic follows [Flowseal/tg-ws-proxy](https://github.com/Flowseal/tg-ws-proxy) (MIT).
+Репозиторий — форк [chelaxian/Yandex-Station-Telegram-Control-Bot](https://github.com/chelaxian/Yandex-Station-Telegram-Control-Bot), в ветке `alfa` которого хранится оригинальный бот 2.7 авторов **@q_cold_city** и **@mipight**. Код на Rust здесь — перенос этого бота, написанный заново. Логика путей в Telegram следует [Flowseal/tg-ws-proxy](https://github.com/Flowseal/tg-ws-proxy) (MIT).
 
-**No licence is set yet.** The original author has not given permission to relicense, so this repository does not claim one. [NOTICE](NOTICE.md) has the details.
+**Лицензия пока не задана.** Автор оригинала не давал разрешения на перелицензирование, поэтому репозиторий её не объявляет. Подробности в [NOTICE](NOTICE.md).

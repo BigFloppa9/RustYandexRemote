@@ -97,4 +97,3 @@ pub fn fmt_in(secs: u64) -> String {
         (h, m) => format!("через {h} ч {m:02} мин"),
     }
 }
-

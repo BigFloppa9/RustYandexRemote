@@ -140,4 +140,3 @@ pub fn hw_text(hw: &Hw) -> String {
 }
 
 // ---------- экран и подсветка (скрипты колонки rgb_effects.sh и led_helper.sh) ----------
-

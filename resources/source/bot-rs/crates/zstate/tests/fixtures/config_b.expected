@@ -3,5 +3,5 @@ station_port=5555
 token=YOUR_BOT_TOKEN_HERE
 admin_id=0
 api_id=37391973
-api_hash=19b41be2db006b1be52d7f0fefa1f8ae
+api_hash=<default>
 proxy_enabled=False
