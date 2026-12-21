@@ -398,4 +398,47 @@ class Modules:
             return
         self.save(station_id, [a for a in self.load(station_id) if a.id not in removed])
 
-MODULE_EXAMPLE = """#!/bin/sh\n# meta name: Example module\n# meta version: 1.0.0\n# meta description: Template\n# meta words: test module\n# cfg TEST | bool | no | Dry run\necho done\n"""
+MODULE_EXAMPLE = """#!/bin/sh
+# meta name: Пример модуля
+# meta version: 1.0.0
+# meta developer: Ваше имя
+# meta description: Проверяет адрес через wget и сообщает результат
+# meta words: пример модуля, проверь адрес
+# meta silence: no
+# meta confirm: no
+# cfg URL | text | http://192.168.0.1/ | Адрес для проверки
+# cfg TIMEOUT | int | 5 | Таймаут в секундах
+# cfg DRY_RUN | bool | yes | Только показать действие, ничего не запрашивать
+# cfg TOKEN | secret | | Ключ доступа, если нужен
+if [ "$CFG_DRY_RUN" = "1" ]; then
+    echo "Пробный запуск: $CFG_URL"
+    exit 0
+fi
+if ! command -v wget >/dev/null 2>&1; then
+    echo "wget не найден на этой модели"
+    exit 1
+fi
+if wget -q -T "$CFG_TIMEOUT" -O /dev/null "$CFG_URL"; then
+    echo "Адрес отвечает"
+else
+    echo "Адрес не отвечает"
+    exit 1
+fi
+"""
+
+MODULE_EXAMPLE_HELP = [
+    "Файл module-example.sh — готовый шаблон. Измените его и загрузите кнопкой «📤 Загрузить скрипт»; имя файла — простое, латиницей.",
+    "",
+    "Шапка: строки «# meta» в начале файла.",
+    "name — название, version — версия, developer — автор, description — описание.",
+    "words — фразы для голосового запуска через запятую.",
+    "silence — yes или no: глушить колонку при голосовом запуске.",
+    "confirm — yes или no: просить подтверждение перед запуском.",
+    "",
+    "Конфиг: строки «# cfg КЛЮЧ | тип | по умолчанию | описание».",
+    "Типы: bool (yes или no), int (целое число), text (строка), secret (скрытое значение).",
+    "Скрипт получает значение в переменной CFG_КЛЮЧ; у bool это 1 или 0.",
+    "Ключ — латиница, цифры и _, до 32 символов; в модуле не больше 12 ключей.",
+    "",
+    "Повторная загрузка файла с тем же именем обновляет модуль и сохраняет настройки, права и голосовые слова.",
+]

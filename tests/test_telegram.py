@@ -183,3 +183,16 @@ async def test_viewer_cannot_forge_mutation_callback(service, bot):
     await make_dispatcher(service).feed_update(bot, event)
     assert not service.fakes[0].requests
     assert "Недопустимая" in bot.session.sent[-1].text
+
+
+async def test_module_example_sends_template_file_and_a_separate_help_message(service, bot):
+    dp = make_dispatcher(service)
+    await dp.feed_update(bot, update("/module_example"))
+    document = next(item for item in bot.session.sent if isinstance(item, SendDocument))
+    assert document.document.filename == "module-example.sh"
+    assert "Запись готова" not in (document.caption or "")
+    texts = [item.text for item in bot.session.sent if isinstance(item, SendMessage)]
+    help_message = next(text for text in texts if "Как устроен модуль" in text)
+    assert "# cfg" in help_message and "CFG_" in help_message
+    assert "<" not in help_message.replace("<b>", "").replace("</b>", "")
+    assert not service.fakes[0].requests

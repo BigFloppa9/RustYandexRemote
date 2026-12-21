@@ -20,6 +20,7 @@ from aiogram.types import (
 
 from .errors import BotError, Forbidden, InvalidInput
 from .legacy_history import read_legacy_history
+from .modules import MODULE_EXAMPLE_HELP
 from .presentation import card, result_card, safe
 from .service import OWNER_ONLY, Service
 from .ui import PROMPTS, Interface
@@ -202,7 +203,7 @@ def make_dispatcher(service: Service) -> Dispatcher:
             if args_result:
                 page = "module:" + str(args_result)
         buttons = await ui.keyboard(user, station, page, value)
-        if isinstance(value, bytes):
+        if isinstance(value, bytes) and action != "module_example":
             lines = ["Файл отправлен в этот чат."]
             if action == "record":
                 with wave.open(io.BytesIO(value), "rb") as recording:
@@ -219,6 +220,7 @@ def make_dispatcher(service: Service) -> Dispatcher:
                 await message.answer_document(BufferedInputFile(value, filename="backup.zip" if action == "backup" else "recording.wav"), caption=caption, parse_mode="HTML", reply_markup=buttons)
         elif action == "module_example" and isinstance(value, bytes):
             await message.answer_document(BufferedInputFile(value, filename="module-example.sh"), caption=result_card(action, "Пример сохранён в файле module-example.sh", label, service.config.timezone), parse_mode="HTML", reply_markup=await ui.keyboard(user, station, "modules"))
+            await message.answer(card("📝 Как устроен модуль", [safe(line, 400) for line in MODULE_EXAMPLE_HELP], label), parse_mode="HTML")
         elif isinstance(value, dict) and value.get("state") in {"queued", "playing"} and "id" in value and station:
             await message.answer(card("🎧 Воспроизведение", ["⏳ Звук передан станции. Сообщу, когда воспроизведение завершится."], label), parse_mode="HTML", reply_markup=await ui.keyboard(user, station, "tts"))
             service.interactions.watch_audio(message, station, value["id"])
